@@ -1,4 +1,5 @@
 import express from "express";
+import { createHash, randomBytes } from "node:crypto";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
@@ -145,6 +146,34 @@ app.post("/api/settlements/:settlementId/respond", requireUser, async (req, res)
   });
   if (error) return res.status(403).json({ error: "SETTLEMENT_RESPONSE_FAILED", message: error.message });
   return res.status(200).json({ data });
+});
+
+
+app.post("/api/trips/:tripId/invitations", requireUser, async (req, res) => {
+  const tripId = z.uuid().safeParse(req.params.tripId);
+  const body = z.object({ email: z.email().max(254) }).safeParse(req.body);
+  if (!tripId.success || !body.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Enter a valid invitation email address." });
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await res.locals.supabase.rpc("create_trip_invitation", {
+    p_trip_id: tripId.data,
+    p_email: body.data.email,
+    p_token_hash: tokenHash,
+    p_expires_at: expiresAt
+  });
+  if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "INVITATION_CREATE_FAILED", message: error.message });
+  const baseUrl = process.env.APP_BASE_URL ?? process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
+  return res.status(201).json({ data: { id: data.id, email: data.email, expiresAt, invitationUrl: `${baseUrl.replace(/\/$/, "")}/invite/${token}` } });
+});
+
+app.post("/api/invitations/accept", requireUser, async (req, res) => {
+  const body = z.object({ token: z.string().min(40).max(100) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Invitation token is invalid." });
+  const tokenHash = createHash("sha256").update(body.data.token).digest("hex");
+  const { data, error } = await res.locals.supabase.rpc("accept_trip_invitation", { p_token_hash: tokenHash });
+  if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "INVITATION_ACCEPT_FAILED", message: error.message });
+  return res.status(200).json({ data: { tripId: data } });
 });
 
 app.get("/api/trips/:tripId/settlement-suggestions", requireUser, async (req, res) => {
