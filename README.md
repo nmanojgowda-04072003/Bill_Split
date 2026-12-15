@@ -16,6 +16,8 @@ Implementation follows TripSplit PRD v2.0: React + TypeScript + Vite, Node.js + 
 - Authenticated repayment recording, recipient confirmation/rejection, and overpayment prevention.
 - Secure email-bound invitation links with hashed, expiring tokens.
 - Browser-local image/PDF OCR with sensitive-text redaction and consent-gated Gemini extraction drafts.
+- Private Supabase receipt storage with member-scoped access and short-lived signed URLs.
+- PDF and Excel expense exports, category spending visualization, and creator-controlled ledger locking.
 - Expense edit/reversal database workflows with revision snapshots and activity events.
 - Environment template and security / setup documentation.
 
@@ -23,4 +25,4 @@ Implementation follows TripSplit PRD v2.0: React + TypeScript + Vite, Node.js + 
 See docs/SETUP.md. Never commit real environment files or server secrets.
 
 ## Development status
-This is the first implementation foundation, not a completed production release. Role administration, private receipt storage, expense report exports, dashboard analytics/budget views, end-to-end/security tests, production database verification, and deployment hardening remain to be implemented and verified against the PRD.
+This is the first implementation foundation, not a completed production release. Fine-grained role administration, budget alerts and deeper analytics, full end-to-end/security tests, production database verification, and deployment hardening remain to be implemented and verified against the PRD.
