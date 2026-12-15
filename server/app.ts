@@ -2,6 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 export const app = express();
@@ -10,6 +11,48 @@ app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") ?? false, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }));
+
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok", service: "tripsplit-api", timestamp: new Date().toISOString() });
+});
+
+const expenseSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  expenseDate: z.iso.datetime(),
+  paidBy: z.uuid(),
+  category: z.string().trim().max(40).default("other"),
+  description: z.string().max(500).optional().nullable(),
+  splitMethod: z.enum(["equal", "custom"]).default("equal"),
+  splits: z.array(z.object({ userId: z.uuid(), shareMinor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) })).min(1).max(100),
+  idempotencyKey: z.uuid().optional()
+});
+
+function getUserClient(token: string) {
+  const url = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
+  const key = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
+  if (!url || !key) throw new Error("Supabase server configuration is missing.");
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } }
+  });
+}
+
+async function requireUser(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const header = req.header("authorization");
+  const token = header?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return res.status(401).json({ error: "UNAUTHENTICATED", message: "Sign in to continue." });
+  try {
+    const client = getUserClient(token);
+    const { data, error } = await client.auth.getUser(token);
+    if (error || !data.user) return res.status(401).json({ error: "INVALID_SESSION", message: "Your session is invalid or expired." });
+    res.locals.user = data.user;
+    res.locals.supabase = client;
+    return next();
+  } catch {
+    return res.status(503).json({ error: "SERVICE_UNAVAILABLE", message: "Authentication service is temporarily unavailable." });
+  }
+}
 
 app.get("/api/health", (_req, res) => {
   res.status(200).json({ status: "ok", service: "tripsplit-api", timestamp: new Date().toISOString() });
@@ -26,6 +69,47 @@ app.post("/api/validate/trip", (req, res) => {
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", details: parsed.error.flatten() });
   return res.status(200).json({ valid: true, data: parsed.data });
+});
+
+app.post("/api/trips/:tripId/expenses", requireUser, async (req, res) => {
+  const tripId = z.uuid().safeParse(req.params.tripId);
+  const parsed = expenseSchema.safeParse(req.body);
+  if (!tripId.success || !parsed.success) {
+    return res.status(400).json({ error: "VALIDATION_ERROR", details: parsed.success ? "Invalid trip ID." : parsed.error.flatten() });
+  }
+  const input = parsed.data;
+  if (input.splits.reduce((sum, split) => sum + split.shareMinor, 0) !== input.amountMinor) {
+    return res.status(400).json({ error: "SPLIT_MISMATCH", message: "Participant shares must add up to the expense total." });
+  }
+  if (new Set(input.splits.map(split => split.userId)).size !== input.splits.length) {
+    return res.status(400).json({ error: "DUPLICATE_PARTICIPANT", message: "Each participant can appear only once." });
+  }
+  const { data, error } = await res.locals.supabase.rpc("create_expense_with_splits", {
+    p_trip_id: tripId.data,
+    p_title: input.title,
+    p_amount_minor: input.amountMinor,
+    p_expense_date: input.expenseDate,
+    p_paid_by: input.paidBy,
+    p_created_by: res.locals.user.id,
+    p_category: input.category,
+    p_description: input.description ?? null,
+    p_split_method: input.splitMethod,
+    p_splits: input.splits.map(split => ({ user_id: split.userId, share_minor: split.shareMinor })),
+    p_idempotency_key: input.idempotencyKey ?? null
+  });
+  if (error) {
+    const status = error.code === "42501" ? 403 : error.code === "23505" ? 409 : 400;
+    return res.status(status).json({ error: "EXPENSE_CREATION_FAILED", message: error.message });
+  }
+  return res.status(201).json({ data });
+});
+
+app.get("/api/trips/:tripId/balances", requireUser, async (req, res) => {
+  const tripId = z.uuid().safeParse(req.params.tripId);
+  if (!tripId.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Invalid trip ID." });
+  const { data, error } = await res.locals.supabase.rpc("get_trip_net_balances", { p_trip_id: tripId.data });
+  if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "BALANCE_QUERY_FAILED", message: error.message });
+  return res.status(200).json({ data });
 });
 
 app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND", message: "The requested API route does not exist." }));
