@@ -1,8 +1,3 @@
-import { createWorker } from "tesseract.js";
-import * as pdfjs from "pdfjs-dist";
-
-pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_PDF_PAGES = 10;
 
@@ -12,6 +7,9 @@ export async function extractReceiptText(file: File, onProgress?: (value:number)
   const isImage = file.type.startsWith("image/");
   if (!isPdf && !isImage) throw new Error("Choose an image or PDF receipt.");
 
+  const { createWorker } = await import("tesseract.js");
+  const pdfjs = isPdf ? await import("pdfjs-dist") : null;
+  if (pdfjs) pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   const worker = await createWorker("eng");
   try {
     if (isImage) {
@@ -20,7 +18,7 @@ export async function extractReceiptText(file: File, onProgress?: (value:number)
       return result.data.text.trim();
     }
 
-    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pdf = await pdfjs!.getDocument({ data: await file.arrayBuffer() }).promise;
     const pageCount = Math.min(pdf.numPages, MAX_PDF_PAGES);
     const textPages: string[] = [];
 
@@ -48,10 +46,14 @@ export async function extractReceiptText(file: File, onProgress?: (value:number)
       onProgress?.(Math.round((pageNumber / pageCount) * 100));
     }
 
-    const combined = textPages.filter(Boolean).join("\n\n");
+    const combined = textPages.filter(Boolean).join("
+
+");
     if (!combined.trim()) throw new Error("No readable text was found. Enter the expense manually.");
     if (pdf.numPages > MAX_PDF_PAGES) {
-      return combined + "\n\n[Only the first 10 pages were processed.]";
+      return combined + "
+
+[Only the first 10 pages were processed.]";
     }
     return combined;
   } finally {
