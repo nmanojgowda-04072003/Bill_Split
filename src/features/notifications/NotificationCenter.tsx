@@ -19,11 +19,16 @@ export default function NotificationCenter({onOpenTrip}:{onOpenTrip:(tripId:stri
     const {data:{session}}=await supabase.auth.getSession();
     if(!session)return;
     setLoading(true);setError("");
-    const response=await fetch("/api/notifications",{headers:{Authorization:"Bearer "+session.access_token}});
-    const body=await response.json().catch(()=>({}));
-    if(!response.ok)setError(body.message||"Notifications are unavailable.");
-    else {setItems(body.data??[]);setUnreadCount(Number(body.unreadCount??0));}
-    setLoading(false);
+    try {
+      const response=await fetch("/api/notifications",{headers:{Authorization:"Bearer "+session.access_token}});
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok)setError(body.message||"Notifications are unavailable.");
+      else {setItems(body.data??[]);setUnreadCount(Number(body.unreadCount??0));}
+    } catch {
+      setError("Could not connect to the notification service. Try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(()=>{void loadNotifications();},[]);
