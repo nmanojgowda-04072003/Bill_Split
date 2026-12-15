@@ -57,10 +57,6 @@ async function requireUser(req: express.Request, res: express.Response, next: ex
   }
 }
 
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({ status: "ok", service: "tripsplit-api", timestamp: new Date().toISOString() });
-});
-
 app.post("/api/validate/trip", (req, res) => {
   const schema = z.object({
     name: z.string().trim().min(1).max(80),
