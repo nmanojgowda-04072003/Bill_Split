@@ -8,7 +8,9 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 type Trip = { id: string; name: string; destination: string; start_date: string; end_date: string; currency: string; status: string };
 type Member = { user_id: string; role: string; profiles?: { full_name: string; email: string } | null };
-type Expense = { id: string; title: string; category: string; amount_minor: number; expense_date: string; paid_by: string; created_by: string; receipt_path?: string | null; status: string; profiles?: { full_name: string } | null };\ntype AdminPermissions = { can_manage_invitations:boolean; can_approve_requests:boolean; can_manage_members:boolean; can_review_expenses:boolean };\ntype AdminDraft = { isAdmin:boolean; manage_invitations:boolean; approve_requests:boolean; manage_members:boolean; review_expenses:boolean };
+type Expense = { id: string; title: string; category: string; amount_minor: number; expense_date: string; paid_by: string; created_by: string; receipt_path?: string | null; status: string; profiles?: { full_name: string } | null };
+type AdminPermissions = { can_manage_invitations:boolean; can_approve_requests:boolean; can_manage_members:boolean; can_review_expenses:boolean };
+type AdminDraft = { isAdmin:boolean; manage_invitations:boolean; approve_requests:boolean; manage_members:boolean; review_expenses:boolean };
 
 const currency = (minor: number, code: string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: code, maximumFractionDigits: 2 }).format(minor / 100);
 
@@ -19,7 +21,12 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [suggestions, setSuggestions] = useState<Array<{fromUserId:string;toUserId:string;amountMinor:number}>>([]);
   const [pendingPayments, setPendingPayments] = useState<Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>>([]);
   const [loading, setLoading] = useState(true);
-  const [ledgerLocked, setLedgerLocked] = useState(false);\n  const [adminPermissions,setAdminPermissions]=useState<AdminPermissions|null>(null);\n  const [pendingRequests,setPendingRequests]=useState<Member[]>([]);\n  const [showAdminManager,setShowAdminManager]=useState(false);\n  const [adminTargetId,setAdminTargetId]=useState("");\n  const [adminDraft,setAdminDraft]=useState<AdminDraft>({isAdmin:false,manage_invitations:false,approve_requests:false,manage_members:false,review_expenses:false});
+  const [ledgerLocked, setLedgerLocked] = useState(false);
+  const [adminPermissions,setAdminPermissions]=useState<AdminPermissions|null>(null);
+  const [pendingRequests,setPendingRequests]=useState<Member[]>([]);
+  const [showAdminManager,setShowAdminManager]=useState(false);
+  const [adminTargetId,setAdminTargetId]=useState("");
+  const [adminDraft,setAdminDraft]=useState<AdminDraft>({isAdmin:false,manage_invitations:false,approve_requests:false,manage_members:false,review_expenses:false});
   const [showForm, setShowForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense|null>(null);
   const [showInvite, setShowInvite] = useState(false);
@@ -51,7 +58,9 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
       supabase.from("expenses").select("id,title,category,amount_minor,expense_date,paid_by,created_by,receipt_path,status,profiles!expenses_paid_by_fkey(full_name)").eq("trip_id", trip.id).eq("status", "confirmed").order("expense_date", {ascending:false}).limit(500),
       supabase.rpc("get_trip_net_balances", {p_trip_id:trip.id}),
       supabase.from("settlements").select("id,payer_id,recipient_id,amount_minor,recorded_at").eq("trip_id",trip.id).eq("status","pending").order("recorded_at",{ascending:false}),
-      supabase.from("trips").select("ledger_locked").eq("id",trip.id).single(),\n      supabase.from("trip_admin_permissions").select("can_manage_invitations,can_approve_requests,can_manage_members,can_review_expenses").eq("trip_id",trip.id).eq("user_id",userId).maybeSingle(),\n      supabase.from("trip_members").select("user_id,role,profiles(full_name,email)").eq("trip_id",trip.id).eq("status","pending")
+      supabase.from("trips").select("ledger_locked").eq("id",trip.id).single(),
+      supabase.from("trip_admin_permissions").select("can_manage_invitations,can_approve_requests,can_manage_members,can_review_expenses").eq("trip_id",trip.id).eq("user_id",userId).maybeSingle(),
+      supabase.from("trip_members").select("user_id,role,profiles(full_name,email)").eq("trip_id",trip.id).eq("status","pending")
     ]);
     if (memberResult.error) setNotice("Could not load trip members. Check the membership policies.");
     else {
@@ -65,7 +74,9 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     else setBalances((balanceResult.data ?? []) as Array<{user_id:string;net_minor:number}>);
     if (settlementResult.error) setNotice("Could not load pending repayment requests.");
     else setPendingPayments((settlementResult.data ?? []) as Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>);
-    if (!tripResult.error) setLedgerLocked(Boolean(tripResult.data.ledger_locked));\n    if (!permissionResult.error) setAdminPermissions(permissionResult.data as AdminPermissions|null);\n    if (!requestResult.error) setPendingRequests((requestResult.data??[]) as unknown as Member[]);
+    if (!tripResult.error) setLedgerLocked(Boolean(tripResult.data.ledger_locked));
+    if (!permissionResult.error) setAdminPermissions(permissionResult.data as AdminPermissions|null);
+    if (!requestResult.error) setPendingRequests((requestResult.data??[]) as unknown as Member[]);
     const { data: sessionData } = await supabase.auth.getSession();
     if (sessionData.session) {
       const response = await fetch(`/api/trips/${trip.id}/settlement-suggestions`, {
