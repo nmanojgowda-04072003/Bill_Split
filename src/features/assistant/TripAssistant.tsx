@@ -18,7 +18,7 @@ export default function TripAssistant({ tripId, userId, firstName }: { tripId: s
   const [busy, setBusy] = useState(false);
   const [hasConsent, setHasConsent] = useState<boolean | null>(null);
   const [agree, setAgree] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!supabase) return;
@@ -26,7 +26,7 @@ export default function TripAssistant({ tripId, userId, firstName }: { tripId: s
       .then(({ data }) => setHasConsent(Boolean(data?.cloud_ai_consent)));
   }, [userId]);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages, busy]);
+  useEffect(() => { const el = threadRef.current; if (el && messages.length) el.scrollTop = el.scrollHeight; }, [messages, busy]);
 
   async function ask(question: string) {
     const text = question.trim();
@@ -75,13 +75,13 @@ export default function TripAssistant({ tripId, userId, firstName }: { tripId: s
       <span>I agree to send this trip's expense summary (member first names, amounts, categories) to Google Gemini to answer my questions.</span>
     </label>}
 
-    <div className="assistant-thread" aria-live="polite">
+    <div className="assistant-thread" aria-live="polite" ref={threadRef}>
       {messages.length === 0 && <div className="assistant-suggestions">
         {SUGGESTIONS.map(s => <button key={s} disabled={blocked || busy} onClick={() => void ask(s)}>“{s}”</button>)}
       </div>}
       {messages.map((m, i) => <div key={i} className={"bubble " + m.role + (m.error ? " error" : "")}>{m.text}</div>)}
       {busy && <div className="bubble assistant typing">Thinking…</div>}
-      <div ref={endRef} />
+      
     </div>
 
     <form className="assistant-input" onSubmit={submit}>

@@ -421,6 +421,18 @@ app.post("/api/trips/:tripId/settlements", requireUser, async (req, res) => {
   return res.status(201).json({ data });
 });
 
+app.post("/api/settlements/:settlementId/proof", requireUser, async (req, res) => {
+  const settlementId = z.uuid().safeParse(req.params.settlementId);
+  const body = z.object({ proofPath: z.string().min(10).max(500) }).strict().safeParse(req.body);
+  if (!settlementId.success || !body.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "A valid repayment and screenshot path are required." });
+  const { data, error } = await res.locals.supabase.rpc("attach_settlement_proof", {
+    p_settlement_id: settlementId.data,
+    p_proof_path: body.data.proofPath
+  });
+  if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "PROOF_ATTACH_FAILED", message: error.message });
+  return res.status(200).json({ data: { id: data.id, proofPath: data.proof_path } });
+});
+
 app.post("/api/settlements/:settlementId/respond", requireUser, async (req, res) => {
   const settlementId = z.uuid().safeParse(req.params.settlementId);
   const body = z.object({ accept: z.boolean() }).safeParse(req.body);
