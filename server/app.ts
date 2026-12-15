@@ -6,6 +6,7 @@ import rateLimit from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { suggestSettlements } from "./financial/settlement";
+import { calculateSplit, type SplitMethod } from "./financial/split";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -25,8 +26,8 @@ const expenseSchema = z.object({
   paidBy: z.uuid(),
   category: z.string().trim().max(40).default("other"),
   description: z.string().max(500).optional().nullable(),
-  splitMethod: z.enum(["equal", "custom"]).default("equal"),
-  splits: z.array(z.object({ userId: z.uuid(), shareMinor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) })).min(1).max(100),
+  splitMethod: z.enum(["equal", "exact", "percentage", "shares"]).default("equal"),
+  splits: z.array(z.object({ userId: z.uuid(), shareMinor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(), basisPoints: z.number().int().min(0).max(10000).optional(), shareUnits: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional() }).strict()).min(1).max(100),
   idempotencyKey: z.uuid().optional(),
   receiptPath: z.string().max(500).optional().nullable()
 });
@@ -175,11 +176,11 @@ app.post("/api/trips/:tripId/expenses", requireUser, async (req, res) => {
     return res.status(400).json({ error: "VALIDATION_ERROR", details: parsed.success ? "Invalid trip ID." : parsed.error.flatten() });
   }
   const input = parsed.data;
-  if (input.splits.reduce((sum, split) => sum + split.shareMinor, 0) !== input.amountMinor) {
-    return res.status(400).json({ error: "SPLIT_MISMATCH", message: "Participant shares must add up to the expense total." });
-  }
-  if (new Set(input.splits.map(split => split.userId)).size !== input.splits.length) {
-    return res.status(400).json({ error: "DUPLICATE_PARTICIPANT", message: "Each participant can appear only once." });
+  let calculatedSplits;
+  try {
+    calculatedSplits = calculateSplit(input.amountMinor, input.splitMethod as SplitMethod, input.splits);
+  } catch (error) {
+    return res.status(400).json({ error: "INVALID_SPLIT", message: error instanceof Error ? error.message : "Split inputs are invalid." });
   }
   const { data, error } = await res.locals.supabase.rpc("create_expense_with_splits", {
     p_trip_id: tripId.data,
@@ -191,7 +192,7 @@ app.post("/api/trips/:tripId/expenses", requireUser, async (req, res) => {
     p_category: input.category,
     p_description: input.description ?? null,
     p_split_method: input.splitMethod,
-    p_splits: input.splits.map(split => ({ user_id: split.userId, share_minor: split.shareMinor })),
+    p_splits: calculatedSplits.map(split => ({ user_id: split.userId, share_minor: split.shareMinor, percentage_basis_points: split.basisPoints ?? null, share_units: split.shareUnits ?? null })),
     p_idempotency_key: input.idempotencyKey ?? null,
     p_receipt_path: input.receiptPath ?? null
   });
@@ -282,17 +283,21 @@ app.patch("/api/expenses/:expenseId", requireUser, async (req, res) => {
     paidBy: z.uuid(),
     category: z.string().trim().max(40).default("other"),
     description: z.string().max(500).optional().nullable(),
-    splitMethod: z.enum(["equal","custom"]).default("equal"),
-    splits: z.array(z.object({userId:z.uuid(),shareMinor:z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)})).min(1).max(100)
+    splitMethod: z.enum(["equal","exact","percentage","shares"]).default("equal"),
+    splits: z.array(z.object({userId:z.uuid(),shareMinor:z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),basisPoints:z.number().int().min(0).max(10000).optional(),shareUnits:z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional()}).strict()).min(1).max(100)
   }).safeParse(req.body);
   if(!expenseId.success||!body.success)return res.status(400).json({error:"VALIDATION_ERROR",message:"Invalid expense update."});
-  if(body.data.splits.reduce((sum,item)=>sum+item.shareMinor,0)!==body.data.amountMinor)return res.status(400).json({error:"SPLIT_MISMATCH",message:"Participant shares must add up to the expense total."});
-  if(new Set(body.data.splits.map(item=>item.userId)).size!==body.data.splits.length)return res.status(400).json({error:"DUPLICATE_PARTICIPANT",message:"Each participant can appear only once."});
+  let calculatedSplits;
+  try {
+    calculatedSplits=calculateSplit(body.data.amountMinor,body.data.splitMethod as SplitMethod,body.data.splits);
+  } catch(error) {
+    return res.status(400).json({error:"INVALID_SPLIT",message:error instanceof Error?error.message:"Split inputs are invalid."});
+  }
   const {data,error}=await res.locals.supabase.rpc("edit_trip_expense",{
     p_expense_id:expenseId.data,p_title:body.data.title,p_amount_minor:body.data.amountMinor,
     p_expense_date:body.data.expenseDate,p_paid_by:body.data.paidBy,p_category:body.data.category,
     p_description:body.data.description??null,p_split_method:body.data.splitMethod,
-    p_splits:body.data.splits.map(item=>({user_id:item.userId,share_minor:item.shareMinor}))
+    p_splits:calculatedSplits.map(item=>({user_id:item.userId,share_minor:item.shareMinor,percentage_basis_points:item.basisPoints??null,share_units:item.shareUnits??null}))
   });
   if(error)return res.status(error.code==="42501"?403:400).json({error:"EXPENSE_UPDATE_FAILED",message:error.message});
   return res.status(200).json({data});
