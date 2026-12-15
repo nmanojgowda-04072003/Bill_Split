@@ -77,8 +77,8 @@ begin
     raise exception 'ACTIVE_MEMBER_NOT_FOUND' using errcode='P0002';
   end if;
   if jsonb_typeof(p_permissions)<>'object' then raise exception 'INVALID_PERMISSION_OBJECT' using errcode='22023'; end if;
-  if exists(select 1 from jsonb_object_keys(p_permissions) k
-    where k not in ('is_admin','manage_invitations','approve_requests','manage_members','review_expenses')) then
+  if exists(select 1 from jsonb_object_keys(p_permissions) as keys(key)
+    where key not in ('is_admin','manage_invitations','approve_requests','manage_members','review_expenses')) then
     raise exception 'UNKNOWN_PERMISSION_KEY' using errcode='22023';
   end if;
   if exists(select 1 from jsonb_each(p_permissions) e where jsonb_typeof(e.value)<>'boolean') then
