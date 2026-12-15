@@ -12,7 +12,10 @@ Implementation follows TripSplit PRD v2.0: React + TypeScript + Vite, Node.js + 
 - Initial relational schema for profiles, trips, memberships, expenses, splits, settlements, invitations, and activity.
 - RLS policies and a follow-up migration that avoids recursive membership-policy evaluation.
 - Express API foundation, health endpoint, validation endpoint, and Vercel serverless entry.
-- Integer-minor-unit expense splitting, zero-sum balance primitives, and deterministic settlement suggestions with tests.\n- Authenticated repayment recording, recipient confirmation/rejection, and overpayment prevention.\n- Secure email-bound invitation links with hashed, expiring tokens.\n- Expense edit/reversal database workflows with revision snapshots and activity events.
+- Integer-minor-unit expense splitting, zero-sum balance primitives, and deterministic settlement suggestions with tests.
+- Authenticated repayment recording, recipient confirmation/rejection, and overpayment prevention.
+- Secure email-bound invitation links with hashed, expiring tokens.
+- Expense edit/reversal database workflows with revision snapshots and activity events.
 - Environment template and security / setup documentation.
 
 ## Local setup
