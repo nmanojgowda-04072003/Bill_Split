@@ -16,7 +16,8 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [suggestions, setSuggestions] = useState<Array<{fromUserId:string;toUserId:string;amountMinor:number}>>([]);
   const [pendingPayments, setPendingPayments] = useState<Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>>([]);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);\n  const [editingExpense, setEditingExpense] = useState<Expense|null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense|null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
