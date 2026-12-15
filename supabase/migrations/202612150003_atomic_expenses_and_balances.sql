@@ -42,6 +42,8 @@ begin
   if not public.is_active_trip_member(p_trip_id, p_paid_by) then
     raise exception 'PAYER_NOT_TRIP_MEMBER' using errcode = '22023';
   end if;
+  perform 1 from public.trips t where t.id = p_trip_id for update;
+  if not found then raise exception 'TRIP_NOT_FOUND' using errcode = 'P0002'; end if;
   if exists (select 1 from public.trips t where t.id = p_trip_id and t.ledger_locked) then
     raise exception 'LEDGER_LOCKED' using errcode = '55000';
   end if;
