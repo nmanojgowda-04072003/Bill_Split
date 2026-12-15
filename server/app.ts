@@ -27,7 +27,8 @@ const expenseSchema = z.object({
   description: z.string().max(500).optional().nullable(),
   splitMethod: z.enum(["equal", "custom"]).default("equal"),
   splits: z.array(z.object({ userId: z.uuid(), shareMinor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) })).min(1).max(100),
-  idempotencyKey: z.uuid().optional()
+  idempotencyKey: z.uuid().optional(),
+  receiptPath: z.string().max(500).optional().nullable()
 });
 
 function getUserClient(token: string) {
@@ -167,7 +168,8 @@ app.post("/api/trips/:tripId/expenses", requireUser, async (req, res) => {
     p_description: input.description ?? null,
     p_split_method: input.splitMethod,
     p_splits: input.splits.map(split => ({ user_id: split.userId, share_minor: split.shareMinor })),
-    p_idempotency_key: input.idempotencyKey ?? null
+    p_idempotency_key: input.idempotencyKey ?? null,
+    p_receipt_path: input.receiptPath ?? null
   });
   if (error) {
     const status = error.code === "42501" ? 403 : error.code === "23505" ? 409 : 400;
