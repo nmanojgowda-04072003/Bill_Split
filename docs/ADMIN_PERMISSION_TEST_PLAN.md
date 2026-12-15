@@ -33,6 +33,7 @@ Apply all Supabase migrations to a disposable project before running these check
 - Changing frontend state or calling the API directly cannot bypass the database permission check.
 - Removing a member changes their membership status; it does not delete historical expenses, repayments, or audit events.
 - A removed member cannot perform new trip operations.
+- Ordinary active members cannot read pending join-request rows; only the creator or an admin with approval permission can read them.
 - The expense ledger lock continues to block expense edits and reversals.
 - Only the trip creator can assign/revoke admins and lock/unlock the ledger.
 - Recipient-only repayment confirmation remains unchanged.
