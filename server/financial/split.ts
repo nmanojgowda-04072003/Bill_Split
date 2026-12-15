@@ -62,11 +62,12 @@ export function calculateSplit(totalMinor: number, method: SplitMethod, inputs: 
   validateParticipants(inputs);
   if (method === "equal") return allocateByWeights(totalMinor, inputs, inputs.map(() => 1n));
   if (method === "exact") {
-    const result = inputs.map(input => {
-      if (!Number.isSafeInteger(input.shareMinor) || (input.shareMinor ?? -1) < 0) {
+    const result: CalculatedSplit[] = inputs.map(input => {
+      const shareMinor = input.shareMinor;
+      if (shareMinor === undefined || !Number.isSafeInteger(shareMinor) || shareMinor < 0) {
         throw new Error("Every exact split must contain a non-negative integer paise amount.");
       }
-      return { userId: input.userId, shareMinor: input.shareMinor };
+      return { userId: input.userId, shareMinor };
     });
     if (result.reduce((sum, row) => sum + BigInt(row.shareMinor), 0n) !== BigInt(totalMinor)) {
       throw new Error("Exact amounts must add up to the expense total.");
