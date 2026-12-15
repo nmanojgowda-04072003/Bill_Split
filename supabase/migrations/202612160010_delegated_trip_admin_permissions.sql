@@ -53,7 +53,7 @@ as $$
   );
 $$;
 revoke all on function public.has_trip_admin_permission(uuid,uuid,text) from public;
-grant execute on function public.has_trip_admin_permission(uuid,uuid,text) to authenticated;
+-- Internal authorization helper: callable only by privileged function owners.
 
 create or replace function public.set_trip_admin_permissions(
   p_trip_id uuid,p_user_id uuid,p_permissions jsonb
@@ -76,7 +76,7 @@ begin
     and m.user_id=p_user_id and m.status='active' and m.role<>'creator') then
     raise exception 'ACTIVE_MEMBER_NOT_FOUND' using errcode='P0002';
   end if;
-  if jsonb_typeof(p_permissions)<>'object' then raise exception 'INVALID_PERMISSION_OBJECT' using errcode='22023'; end if;
+  perform 1 from public.trips where id=p_trip_id for update;\n  if not found then raise exception 'TRIP_NOT_FOUND' using errcode='P0002'; end if;\n  if p_permissions is null or jsonb_typeof(p_permissions)<>'object' then raise exception 'INVALID_PERMISSION_OBJECT' using errcode='22023'; end if;
   if exists(select 1 from jsonb_object_keys(p_permissions) as keys(key)
     where key not in ('is_admin','manage_invitations','approve_requests','manage_members','review_expenses')) then
     raise exception 'UNKNOWN_PERMISSION_KEY' using errcode='22023';
