@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import { Bell, CheckCheck, X } from "lucide-react";
+import { supabase } from "../../lib/supabase";
+
+type NotificationItem = {
+  id:string; trip_id:string; notification_type:string; title:string; message:string;
+  reference_type:string|null; reference_id:string|null; is_read:boolean; created_at:string;
+};
+
+export default function NotificationCenter({onOpenTrip}:{onOpenTrip:(tripId:string)=>void}) {
+  const [items,setItems]=useState<NotificationItem[]>([]);
+  const [unreadCount,setUnreadCount]=useState(0);
+  const [open,setOpen]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+
+  async function loadNotifications() {
+    if(!supabase)return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session)return;
+    setLoading(true);setError("");
+    const response=await fetch("/api/notifications",{headers:{Authorization:"Bearer "+session.access_token}});
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok)setError(body.message||"Notifications are unavailable.");
+    else {setItems(body.data??[]);setUnreadCount(Number(body.unreadCount??0));}
+    setLoading(false);
+  }
+
+  useEffect(()=>{void loadNotifications();},[]);
+
+  async function markRead(item:NotificationItem) {
+    if(!supabase)return;
+    if(!item.is_read) {
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)return;
+      const response=await fetch("/api/notifications/"+item.id+"/read",{
+        method:"PATCH",headers:{Authorization:"Bearer "+session.access_token}
+      });
+      if(response.ok) {
+        setItems(current=>current.map(row=>row.id===item.id?{...row,is_read:true}:row));
+        setUnreadCount(count=>Math.max(0,count-1));
+      }
+    }
+    setOpen(false);
+    onOpenTrip(item.trip_id);
+  }
+
+  async function markAllRead() {
+    if(!supabase)return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session)return;
+    const response=await fetch("/api/notifications/read-all",{
+      method:"POST",headers:{Authorization:"Bearer "+session.access_token}
+    });
+    if(response.ok) {
+      setItems(current=>current.map(item=>({...item,is_read:true})));
+      setUnreadCount(0);
+    } else setError("Notifications could not be marked as read.");
+  }
+
+  return <div className="notification-center">
+    <button className="icon notification-trigger" onClick={()=>{const next=!open;setOpen(next);if(next)void loadNotifications();}} aria-label={unreadCount?unreadCount+" unread notifications":"Notifications"}>
+      <Bell/>{unreadCount>0&&<span className="notification-count">{unreadCount>99?"99+":unreadCount}</span>}
+    </button>
+    {open&&<><button className="notification-scrim" aria-label="Close notifications" onClick={()=>setOpen(false)}/><section className="notification-popover"><header><div><b>Notifications</b><small>{unreadCount} unread</small></div><div>{unreadCount>0&&<button className="notification-mark-all" onClick={()=>void markAllRead()}><CheckCheck size={13}/> Mark all read</button>}<button className="icon" onClick={()=>setOpen(false)} aria-label="Close"><X size={16}/></button></div></header>{error&&<p className="notification-error">{error}</p>}{loading?<div className="notification-empty">Loading notifications…</div>:items.length===0?<div className="notification-empty">You're all caught up.</div>:<div className="notification-list">{items.map(item=><button className={"notification-item "+(!item.is_read?"unread":"")} key={item.id} onClick={()=>void markRead(item)}><span className="notification-dot"/><span className="notification-copy"><b>{item.title}</b><small>{item.message}</small><time>{new Date(item.created_at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</time></span></button>)}</div>}</section></>}
+  </div>;
+}
