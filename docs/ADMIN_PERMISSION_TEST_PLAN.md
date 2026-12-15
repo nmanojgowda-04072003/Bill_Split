@@ -4,12 +4,14 @@ Apply all Supabase migrations to a disposable project before running these check
 
 ## Permission assignment
 
-1. Creator assigns an active member as an admin with no permissions. The member role becomes admin; every capability remains false.
-2. Creator grants only invitation management. Admin can create an invitation but cannot approve a pending join request, remove members, or edit another member's expense.
-3. Creator updates the same admin's permissions. Previously granted values must be loaded and preserved unless explicitly changed.
-4. Creator revokes admin status. The member returns to member, and the permission row is deleted.
-5. Non-creators attempting to assign, update, or revoke admin permissions receive a permission-denied response.
-6. Attempts to grant permissions to the creator, a removed user, or a user outside the trip are rejected.
+1. Redeeming a valid invitation creates a pending membership request; the requester cannot read trip details, expenses, balances, or members before approval.
+2. Only the creator and admins with approval permission are notified of the pending request.
+3. Creator assigns an active member as an admin with no permissions. The member role becomes admin; every capability remains false.
+4. Creator grants only invitation management. Admin can create an invitation but cannot approve a pending join request, remove members, or edit another member's expense.
+5. Creator updates the same admin's permissions. Previously granted values must be loaded and preserved unless explicitly changed.
+6. Creator revokes admin status. The member returns to member, and the permission row is deleted.
+7. Non-creators attempting to assign, update, or revoke admin permissions receive a permission-denied response.
+8. Attempts to grant permissions to the creator, a removed user, or a user outside the trip are rejected.
 
 ## Delegated actions
 
