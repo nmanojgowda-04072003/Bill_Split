@@ -7,7 +7,9 @@ Node.js 20.19+ or 22.12+, npm, and a Supabase project.
 1. Copy .env.example to .env.
 2. Set VITE_SUPABASE_URL to the Supabase project URL.
 3. Set VITE_SUPABASE_ANON_KEY to the Supabase publishable key.
-4. Keep SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL, and GEMINI_API_KEY server-side only.
+4. Set SUPABASE_URL and SUPABASE_ANON_KEY for the server-side user-scoped Supabase client.
+5. Keep SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL, and GEMINI_API_KEY server-side only.
+6. Set APP_BASE_URL to the deployed application URL and GEMINI_MODEL to the PRD-selected model.
 5. Never commit .env.
 
 ## Database
