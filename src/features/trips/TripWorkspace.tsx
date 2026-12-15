@@ -65,6 +65,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     else setBalances((balanceResult.data ?? []) as Array<{user_id:string;net_minor:number}>);
     if (settlementResult.error) setNotice("Could not load pending repayment requests.");
     else setPendingPayments((settlementResult.data ?? []) as Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>);
+    if (!tripResult.error) setLedgerLocked(Boolean(tripResult.data.ledger_locked));
     const { data: sessionData } = await supabase.auth.getSession();
     if (sessionData.session) {
       const response = await fetch(`/api/trips/${trip.id}/settlement-suggestions`, {
