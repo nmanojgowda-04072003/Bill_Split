@@ -12,7 +12,9 @@ const currency = (minor: number, code: string) => new Intl.NumberFormat("en-IN",
 export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; userId: string; onBack: () => void }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [balances, setBalances] = useState<Array<{user_id:string;net_minor:number}>>([]);\n  const [suggestions, setSuggestions] = useState<Array<{fromUserId:string;toUserId:string;amountMinor:number}>>([]);\n  const [pendingPayments, setPendingPayments] = useState<Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>>([]);
+  const [balances, setBalances] = useState<Array<{user_id:string;net_minor:number}>>([]);
+  const [suggestions, setSuggestions] = useState<Array<{fromUserId:string;toUserId:string;amountMinor:number}>>([]);
+  const [pendingPayments, setPendingPayments] = useState<Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
