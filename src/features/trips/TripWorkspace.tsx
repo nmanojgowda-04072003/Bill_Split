@@ -32,7 +32,8 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     const [memberResult, expenseResult, balanceResult, settlementResult] = await Promise.all([
       supabase.from("trip_members").select("user_id,role,profiles(full_name,email)").eq("trip_id", trip.id).eq("status", "active"),
       supabase.from("expenses").select("id,title,category,amount_minor,expense_date,paid_by,status,profiles!expenses_paid_by_fkey(full_name)").eq("trip_id", trip.id).eq("status", "confirmed").order("expense_date", {ascending:false}).limit(50),
-      supabase.rpc("get_trip_net_balances", {p_trip_id:trip.id})
+      supabase.rpc("get_trip_net_balances", {p_trip_id:trip.id}),
+      supabase.from("settlements").select("id,payer_id,recipient_id,amount_minor,recorded_at").eq("trip_id",trip.id).eq("status","pending").order("recorded_at",{ascending:false})
     ]);
     if (memberResult.error) setNotice("Could not load trip members. Check the membership policies.");
     else {
@@ -44,9 +45,19 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     else setExpenses((expenseResult.data ?? []) as unknown as Expense[]);
     if (balanceResult.error) setNotice("Could not calculate balances.");
     else setBalances((balanceResult.data ?? []) as Array<{user_id:string;net_minor:number}>);
+    if (settlementResult.error) setNotice("Could not load pending repayment requests.");
+    else setPendingPayments((settlementResult.data ?? []) as Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>);
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session) {
+      const response = await fetch(`/api/trips/${trip.id}/settlement-suggestions`, {
+        headers: { Authorization: `Bearer ${sessionData.session.access_token}` }
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) setSuggestions(body.data ?? []);
+      else setNotice("Settlement suggestions are temporarily unavailable.");
+    }
     setLoading(false);
   }
-
   useEffect(() => { void refresh(); }, [trip.id]);
 
   const total = useMemo(() => expenses.reduce((sum, item) => sum + Number(item.amount_minor), 0), [expenses]);
