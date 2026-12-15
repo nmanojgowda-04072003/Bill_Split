@@ -10,7 +10,7 @@ Node.js 20.19+ or 22.12+, npm, and a Supabase project.
 4. Set SUPABASE_URL and SUPABASE_ANON_KEY for the server-side user-scoped Supabase client.
 5. Keep SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL, and GEMINI_API_KEY server-side only.
 6. Set APP_BASE_URL to the deployed application URL and GEMINI_MODEL to the PRD-selected model.
-5. Never commit .env.
+7. Never commit .env.
 
 ## Database
 Install the Supabase CLI, authenticate, link your project, then apply migrations:
