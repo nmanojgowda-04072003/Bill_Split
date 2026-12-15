@@ -9,7 +9,7 @@ import { calculateBudgetSummary } from "./budget";
 
 type Trip = { id: string; name: string; destination: string; start_date: string; end_date: string; currency: string; status: string; estimated_budget_minor?: number|null };
 type Member = { user_id: string; role: string; profiles?: { full_name: string; email: string } | null };
-type Expense = { id: string; title: string; category: string; amount_minor: number; expense_date: string; paid_by: string; created_by: string; receipt_path?: string | null; status: string; profiles?: { full_name: string } | null };
+type Expense = { id: string; title: string; category: string; amount_minor: number; expense_date: string; paid_by: string; created_by: string; split_method: "equal"|"exact"|"percentage"|"shares"; receipt_path?: string | null; status: string; profiles?: { full_name: string } | null };
 type AdminPermissions = { can_manage_invitations:boolean; can_approve_requests:boolean; can_manage_members:boolean; can_review_expenses:boolean };
 type AdminDraft = { isAdmin:boolean; manage_invitations:boolean; approve_requests:boolean; manage_members:boolean; review_expenses:boolean };
 
@@ -50,6 +50,8 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [notice, setNotice] = useState("");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
+  const [splitMethod, setSplitMethod] = useState<"equal"|"exact"|"percentage"|"shares">("equal");
+  const [splitValues, setSplitValues] = useState<Record<string,string>>({});
   const [category, setCategory] = useState("food");
   const [paidBy, setPaidBy] = useState(userId);
   const [participants, setParticipants] = useState<string[]>([userId]);
@@ -62,7 +64,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     setLoading(true);
     const [memberResult, expenseResult, balanceResult, settlementResult, tripResult, permissionResult, requestResult] = await Promise.all([
       supabase.from("trip_members").select("user_id,role,profiles(full_name,email)").eq("trip_id", trip.id).eq("status", "active"),
-      supabase.from("expenses").select("id,title,category,amount_minor,expense_date,paid_by,created_by,receipt_path,status,profiles!expenses_paid_by_fkey(full_name)").eq("trip_id", trip.id).eq("status", "confirmed").order("expense_date", {ascending:false}).limit(500),
+      supabase.from("expenses").select("id,title,category,amount_minor,expense_date,paid_by,created_by,split_method,receipt_path,status,profiles!expenses_paid_by_fkey(full_name)").eq("trip_id", trip.id).eq("status", "confirmed").order("expense_date", {ascending:false}).limit(500),
       supabase.rpc("get_trip_net_balances", {p_trip_id:trip.id}),
       supabase.from("settlements").select("id,payer_id,recipient_id,amount_minor,recorded_at").eq("trip_id",trip.id).eq("status","pending").order("recorded_at",{ascending:false}),
       supabase.from("trips").select("ledger_locked,estimated_budget_minor").eq("id",trip.id).single(),
@@ -127,16 +129,46 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const canManageMembers=isCreator||Boolean(adminPermissions?.can_manage_members);
   const canReviewExpenses=isCreator||Boolean(adminPermissions?.can_review_expenses);
   const split = useMemo(() => {
-    const cents = Math.round(Number(amount) * 100);
-    if (!Number.isSafeInteger(cents) || cents <= 0 || participants.length === 0) return [];
-    const base = Math.floor(cents / participants.length);
-    const remainder = cents % participants.length;
-    return participants.map((id, index) => ({ userId:id, shareMinor:base + (index < remainder ? 1 : 0) }));
-  }, [amount, participants]);
+    const amountMatch=/^(\d+)(?:\.(\d{1,2}))?$/.exec(amount.trim());
+    if(!amountMatch||participants.length===0)return [];
+    const total=BigInt(amountMatch[1])*100n+BigInt((amountMatch[2]??"").padEnd(2,"0")||"0");
+    if(total<=0n||total>BigInt(Number.MAX_SAFE_INTEGER))return [];
+    if(splitMethod==="exact"){
+      const rows=participants.map(userId=>{
+        const m=/^(\d+)(?:\.(\d{1,2}))?$/.exec((splitValues[userId]??"").trim());
+        if(!m)return null;
+        const value=BigInt(m[1])*100n+BigInt((m[2]??"").padEnd(2,"0")||"0");
+        return {userId,shareMinor:Number(value)};
+      });
+      if(rows.some(row=>!row||!Number.isSafeInteger(row.shareMinor)))return [];
+      const valid=rows as Array<{userId:string;shareMinor:number}>;
+      return valid.reduce((sum,row)=>sum+BigInt(row.shareMinor),0n)===total?valid:[];
+    }
+    let weights:bigint[];
+    let meta:Array<{basisPoints?:number;shareUnits?:number}>=participants.map(()=>({}));
+    if(splitMethod==="percentage"){
+      const points=participants.map(id=>{
+        const m=/^(\d{1,3})(?:\.(\d{1,2}))?$/.exec((splitValues[id]??"").trim());
+        return m?Number(m[1])*100+Number((m[2]??"").padEnd(2,"0")||"0"):NaN;
+      });
+      if(points.some(v=>!Number.isSafeInteger(v)||v<0)||points.reduce((s,v)=>s+v,0)!==10000)return [];
+      weights=points.map(BigInt);meta=points.map(basisPoints=>({basisPoints}));
+    }else if(splitMethod==="shares"){
+      const units=participants.map(id=>/^[1-9]\d*$/.test((splitValues[id]??"1").trim())?Number(splitValues[id]??"1"):NaN);
+      if(units.some(v=>!Number.isSafeInteger(v)||v<=0))return [];
+      weights=units.map(BigInt);meta=units.map(shareUnits=>({shareUnits}));
+    }else weights=participants.map(()=>1n);
+    const weightTotal=weights.reduce((s,v)=>s+v,0n);
+    const rows=participants.map((userId,index)=>{const n=total*weights[index];return {userId,index,amount:n/weightTotal,remainder:n%weightTotal};});
+    let remaining=total-rows.reduce((s,row)=>s+row.amount,0n);
+    const order=[...rows].sort((a,b)=>a.remainder===b.remainder?a.index-b.index:a.remainder>b.remainder?-1:1);
+    for(let i=0;remaining>0n;i++,remaining--)order[i].amount+=1n;
+    return rows.map(row=>({userId:row.userId,shareMinor:Number(row.amount),...meta[row.index]}));
+  },[amount,participants,splitMethod,splitValues]);
 
   async function openEdit(expense:Expense) {
     if(!supabase)return;
-    const {data,error}=await supabase.from("expense_splits").select("user_id,share_minor").eq("expense_id",expense.id);
+    const {data,error}=await supabase.from("expense_splits").select("user_id,share_minor,percentage_basis_points,share_units").eq("expense_id",expense.id);
     if(error){setNotice("Could not load the original participant split.");return;}
     setEditingExpense(expense);
     setTitle(expense.title);
@@ -144,7 +176,9 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     setCategory(expense.category);
     setPaidBy(expense.paid_by);
     setDate(new Date(expense.expense_date).toISOString().slice(0,10));
+    setSplitMethod(expense.split_method==="custom"?"exact":expense.split_method);
     setParticipants((data??[]).map(row=>row.user_id));
+    setSplitValues(Object.fromEntries((data??[]).map(row=>[row.user_id,expense.split_method==="percentage"?String((row.percentage_basis_points??0)/100):expense.split_method==="shares"?String(row.share_units??1):(Number(row.share_minor)/100).toFixed(2)])));
     setShowForm(true);
   }
 
@@ -303,7 +337,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
         expenseDate: new Date(date + "T12:00:00").toISOString(),
         paidBy,
         category,
-        splitMethod: "equal",
+        splitMethod,
         splits: split,
         idempotencyKey: crypto.randomUUID(),
         receiptPath
@@ -448,9 +482,11 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
       <label>Category<select value={category} onChange={e=>setCategory(e.target.value)}><option value="food">Food & dining</option><option value="transport">Transport</option><option value="stay">Accommodation</option><option value="activities">Activities</option><option value="shopping">Shopping</option><option value="other">Other</option></select></label>
       <label>Paid by<select value={paidBy} onChange={e=>setPaidBy(e.target.value)}>{members.map(m=><option key={m.user_id} value={m.user_id}>{nameOf(m.user_id)}</option>)}</select></label>
       {!editingExpense&&<label>Receipt attachment (optional)<input type="file" accept="image/*,application/pdf" onChange={e=>setReceiptFile(e.target.files?.[0]??null)}/></label>}
-      <div className="participant-select"><div className="participant-head"><b>Who shared this expense?</b><small>{participants.length} of {members.length} selected</small></div>{members.map(m=><label className="participant-option" key={m.user_id}><input type="checkbox" checked={participants.includes(m.user_id)} onChange={e=>setParticipants(current=>e.target.checked?[...current,m.user_id]:current.filter(id=>id!==m.user_id))}/><span>{nameOf(m.user_id)}</span></label>)}</div>
-      <div className="split-preview"><div><span>Equal split preview</span><b>{split.length?currency(split[0].shareMinor,trip.currency):"—"} / person</b></div><small>Total shares: {split.length?currency(split.reduce((s,x)=>s+x.shareMinor,0),trip.currency):"—"}</small></div>
-      <button className="primary full" disabled={busy||!split.length||!participants.includes(paidBy)}>{busy?"Saving expense…":editingExpense?"Save changes":"Save confirmed expense"}</button>
+      <div className="participant-select"><div className="participant-head"><b>Who shared this expense?</b><small>{participants.length} of {members.length} selected</small></div><div className="participant-tools"><button type="button" onClick={()=>setParticipants(members.map(m=>m.user_id))}>Select all</button><button type="button" onClick={()=>setParticipants([])}>Clear all</button></div>{members.map(m=><label className="participant-option" key={m.user_id}><input type="checkbox" checked={participants.includes(m.user_id)} onChange={e=>setParticipants(current=>e.target.checked?[...current,m.user_id]:current.filter(id=>id!==m.user_id))}/><span>{nameOf(m.user_id)}</span></label>)}</div>
+      <label>Split method<select value={splitMethod} onChange={e=>setSplitMethod(e.target.value as typeof splitMethod)}><option value="equal">Equal split</option><option value="exact">Exact amounts</option><option value="percentage">Percentage split</option><option value="shares">Share-based split</option></select></label>
+      {splitMethod!=="equal"&&<div className="split-inputs"><b>{splitMethod==="exact"?"Amount per participant":splitMethod==="percentage"?"Percentage per participant":"Share units per participant"}</b>{participants.map(id=><label key={id}>{nameOf(id)}<input required type="text" inputMode={splitMethod==="shares"?"numeric":"decimal"} value={splitValues[id]??(splitMethod==="shares"?"1":splitMethod==="percentage"?(100/Math.max(participants.length,1)).toFixed(2):"")} onChange={e=>setSplitValues(current=>({...current,[id]:e.target.value}))} placeholder={splitMethod==="exact"?"0.00":splitMethod==="percentage"?"0.00":"1"}/></label>)}</div>}
+      <div className="split-preview"><div><span>{splitMethod==="equal"?"Equal split":splitMethod==="exact"?"Exact amounts":splitMethod==="percentage"?"Percentage split":"Share-based split"}</span><b>{split.length?currency(split[0].shareMinor,trip.currency):"Check split inputs"}</b></div><small>{split.length?"Total allocated: "+currency(split.reduce((s,x)=>s+x.shareMinor,0),trip.currency):"Split must reconcile exactly with the expense total."}</small></div>
+      <button className="primary full" disabled={busy||!split.length}>{busy?"Saving expense…":editingExpense?"Save changes":"Save confirmed expense"}</button>
     </form></section></div>}
   </div>;
 }
