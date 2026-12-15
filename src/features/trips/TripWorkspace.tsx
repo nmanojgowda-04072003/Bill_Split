@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, CheckCircle2, CircleDollarSign } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
@@ -55,7 +56,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     return participants.map((id, index) => ({ userId:id, shareMinor:base + (index < remainder ? 1 : 0) }));
   }, [amount, participants]);
 
-  async function addExpense(e: React.FormEvent) {
+  async function addExpense(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
     if (split.reduce((sum, s) => sum + s.shareMinor, 0) !== Math.round(Number(amount) * 100)) {
