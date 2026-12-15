@@ -95,6 +95,7 @@ begin
   select role into v_role from public.trip_members where trip_id=v_expense.trip_id and user_id=auth.uid() and status='active';
   if v_role not in ('creator','admin') then raise exception 'EXPENSE_REVERSE_PERMISSION_DENIED' using errcode='42501'; end if;
   if v_expense.status<>'confirmed' then raise exception 'EXPENSE_NOT_REVERSIBLE' using errcode='55000'; end if;
+  perform 1 from public.trips where id=v_expense.trip_id for update;
   if exists(select 1 from public.trips where id=v_expense.trip_id and ledger_locked) then raise exception 'LEDGER_LOCKED' using errcode='55000'; end if;
   insert into public.expense_revisions(expense_id,changed_by,previous_record,previous_splits)
   values(v_expense.id,auth.uid(),to_jsonb(v_expense),
