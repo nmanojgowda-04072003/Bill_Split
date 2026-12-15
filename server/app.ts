@@ -274,6 +274,15 @@ app.post("/api/trips/:tripId/ledger", requireUser, async (req, res) => {
   return res.status(200).json({data:{ledgerLocked:data.ledger_locked}});
 });
 
+app.post("/api/trips/:tripId/status", requireUser, async (req, res) => {
+  const tripId=z.uuid().safeParse(req.params.tripId);
+  const body=z.object({status:z.enum(["upcoming","active","completed","archived"])}).strict().safeParse(req.body);
+  if(!tripId.success||!body.success)return res.status(400).json({error:"VALIDATION_ERROR",message:"Provide a valid trip ID and status."});
+  const {data,error}=await res.locals.supabase.rpc("set_trip_status",{p_trip_id:tripId.data,p_status:body.data.status});
+  if(error)return res.status(error.code==="42501"?403:400).json({error:"TRIP_STATUS_UPDATE_FAILED",message:error.message});
+  return res.status(200).json({data:{status:data.status,ledgerLocked:data.ledger_locked}});
+});
+
 app.patch("/api/expenses/:expenseId", requireUser, async (req, res) => {
   const expenseId = z.uuid().safeParse(req.params.expenseId);
   const body = z.object({

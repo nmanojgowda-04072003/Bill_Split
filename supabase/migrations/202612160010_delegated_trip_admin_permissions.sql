@@ -1,4 +1,4 @@
-create table public.trip_admin_permissions (
+create table if not exists public.trip_admin_permissions (
   trip_id uuid not null references public.trips(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   can_manage_invitations boolean not null default false,
@@ -12,6 +12,7 @@ create table public.trip_admin_permissions (
 );
 
 alter table public.trip_admin_permissions enable row level security;
+drop policy if exists "creators and assigned admins read admin permissions" on public.trip_admin_permissions;
 create policy "creators and assigned admins read admin permissions"
 on public.trip_admin_permissions for select to authenticated
 using (
@@ -51,7 +52,7 @@ as $$
         else false
       end
   ));
-$;
+$$;
 revoke all on function public.has_trip_admin_permission(uuid,uuid,text) from public;
 grant execute on function public.has_trip_admin_permission(uuid,uuid,text) to authenticated;
 

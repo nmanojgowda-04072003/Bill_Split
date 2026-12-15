@@ -26,6 +26,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [pendingPayments, setPendingPayments] = useState<Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>>([]);
   const [loading, setLoading] = useState(true);
   const [ledgerLocked, setLedgerLocked] = useState(false);
+  const [tripStatus, setTripStatus] = useState(trip.status);
   const [budgetMinor,setBudgetMinor]=useState<number|null>(trip.estimated_budget_minor??null);
   const [budgetInput,setBudgetInput]=useState(trip.estimated_budget_minor==null?"":(trip.estimated_budget_minor/100).toFixed(2));
   const [showBudgetEditor,setShowBudgetEditor]=useState(false);
@@ -75,7 +76,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
       supabase.from("expenses").select("id,title,category,amount_minor,expense_date,paid_by,created_by,split_method,receipt_path,status,profiles!expenses_paid_by_fkey(full_name)").eq("trip_id", trip.id).in("status", ["confirmed","reversed"]).order("expense_date", {ascending:false}).limit(500),
       supabase.rpc("get_trip_net_balances", {p_trip_id:trip.id}),
       supabase.from("settlements").select("id,payer_id,recipient_id,amount_minor,recorded_at").eq("trip_id",trip.id).eq("status","pending").order("recorded_at",{ascending:false}),
-      supabase.from("trips").select("ledger_locked,estimated_budget_minor").eq("id",trip.id).single(),
+      supabase.from("trips").select("ledger_locked,estimated_budget_minor,status").eq("id",trip.id).single(),
       supabase.from("trip_admin_permissions").select("can_manage_invitations,can_approve_requests,can_manage_members,can_review_expenses").eq("trip_id",trip.id).eq("user_id",userId).maybeSingle(),
       supabase.from("trip_members").select("user_id,role,profiles(full_name,email)").eq("trip_id",trip.id).eq("status","pending")
     ]);
@@ -91,7 +92,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     else setBalances((balanceResult.data ?? []) as Array<{user_id:string;net_minor:number}>);
     if (settlementResult.error) setNotice("Could not load pending repayment requests.");
     else setPendingPayments((settlementResult.data ?? []) as Array<{id:string;payer_id:string;recipient_id:string;amount_minor:number;recorded_at:string}>);
-    if (!tripResult.error) { setLedgerLocked(Boolean(tripResult.data.ledger_locked)); setBudgetMinor(tripResult.data.estimated_budget_minor==null?null:Number(tripResult.data.estimated_budget_minor)); }
+    if (!tripResult.error) { setLedgerLocked(Boolean(tripResult.data.ledger_locked)); setTripStatus(tripResult.data.status as string); setBudgetMinor(tripResult.data.estimated_budget_minor==null?null:Number(tripResult.data.estimated_budget_minor)); }
     if (!permissionResult.error) setAdminPermissions(permissionResult.data as AdminPermissions|null);
     if (!requestResult.error) setPendingRequests((requestResult.data??[]) as unknown as Member[]);
     const { data: sessionData } = await supabase.auth.getSession();
@@ -301,6 +302,22 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     else {setLedgerLocked(Boolean(body.data.ledgerLocked));setNotice(body.data.ledgerLocked?"Expense ledger locked. New financial changes are disabled.":"Expense ledger unlocked.");}
   }
 
+  async function changeTripStatus(next:"active"|"completed"|"archived") {
+    if(!supabase)return;
+    const warn=next==="completed"?"Mark this trip as completed? Outstanding balances stay open and can still be settled."
+      :next==="archived"?"Archive this trip? The ledger will be locked.":null;
+    if(warn&&!window.confirm(warn))return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session){setNotice("Your session expired. Please sign in again.");return;}
+    const response=await fetch("/api/trips/"+trip.id+"/status",{
+      method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
+      body:JSON.stringify({status:next})
+    });
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok)setNotice(body.message||"Trip status could not be changed.");
+    else {setTripStatus(body.data.status);setLedgerLocked(Boolean(body.data.ledgerLocked));setNotice("Trip marked as "+body.data.status+".");}
+  }
+
   async function openReceipt(path:string) {
     if(!supabase)return;
     const {data,error}=await supabase.storage.from("trip-receipts").createSignedUrl(path,60);
@@ -483,7 +500,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
 
   return <div className="workspace-page">
     <button className="back-link" onClick={onBack}><ArrowLeft size={16}/> All trips</button>
-    <div className="trip-hero"><div><span className="eyebrow">TRIP WORKSPACE</span><h1>{trip.name}</h1><p><MapPin size={14}/> {trip.destination} <span>·</span> <CalendarDays size={14}/> {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</p></div><div className="trip-actions">{members.find(m=>m.user_id===userId)?.role==="creator"&&<button className="secondary-action" onClick={()=>void toggleLedger()}>{ledgerLocked?"Unlock ledger":"Lock ledger"}</button>}<button className="secondary-action" disabled={exportBusy||loading} onClick={()=>void exportReport("pdf")}><FileDown size={16}/> PDF</button><button className="secondary-action" disabled={exportBusy||loading} onClick={()=>void exportReport("xlsx")}><FileSpreadsheet size={16}/> Excel</button><button className="secondary-action" onClick={()=>{setShowSmartAdd(true);setReceiptFile(null);setOcrText("");setSmartError("");setAiConsent(false);}}><Sparkles size={16}/> Smart Add</button>{canInvite&&<button className="secondary-action" onClick={()=>{setShowInvite(true);setInviteUrl("");}}><UserPlus size={16}/> Invite</button>}<button className="primary" disabled={ledgerLocked} onClick={()=>{setEditingExpense(null);setTitle("");setAmount("");setSplitMethod("equal");setSplitValues({});setParticipants(members.map(m=>m.user_id));setPaidBy(userId);setShowForm(true);}}><Plus size={16}/> Add expense</button></div></div>
+    <div className="trip-hero"><div><span className="eyebrow">TRIP WORKSPACE</span><h1>{trip.name}</h1><p><MapPin size={14}/> {trip.destination} <span>·</span> <CalendarDays size={14}/> {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</p></div><div className="trip-actions"><span className={"pill "+tripStatus}>{tripStatus}</span>{isCreator&&tripStatus==="upcoming"&&<button className="secondary-action" onClick={()=>void changeTripStatus("active")}>Start trip</button>}{isCreator&&(tripStatus==="upcoming"||tripStatus==="active")&&<button className="secondary-action" onClick={()=>void changeTripStatus("completed")}>Complete trip</button>}{isCreator&&tripStatus==="completed"&&<><button className="secondary-action" onClick={()=>void changeTripStatus("active")}>Reopen</button><button className="secondary-action" onClick={()=>void changeTripStatus("archived")}>Archive</button></>}{isCreator&&tripStatus==="archived"&&<button className="secondary-action" onClick={()=>void changeTripStatus("completed")}>Unarchive</button>}{members.find(m=>m.user_id===userId)?.role==="creator"&&<button className="secondary-action" onClick={()=>void toggleLedger()}>{ledgerLocked?"Unlock ledger":"Lock ledger"}</button>}<button className="secondary-action" disabled={exportBusy||loading} onClick={()=>void exportReport("pdf")}><FileDown size={16}/> PDF</button><button className="secondary-action" disabled={exportBusy||loading} onClick={()=>void exportReport("xlsx")}><FileSpreadsheet size={16}/> Excel</button><button className="secondary-action" onClick={()=>{setShowSmartAdd(true);setReceiptFile(null);setOcrText("");setSmartError("");setAiConsent(false);}}><Sparkles size={16}/> Smart Add</button>{canInvite&&<button className="secondary-action" onClick={()=>{setShowInvite(true);setInviteUrl("");}}><UserPlus size={16}/> Invite</button>}<button className="primary" disabled={ledgerLocked} onClick={()=>{setEditingExpense(null);setTitle("");setAmount("");setSplitMethod("equal");setSplitValues({});setParticipants(members.map(m=>m.user_id));setPaidBy(userId);setShowForm(true);}}><Plus size={16}/> Add expense</button></div></div>
     {ledgerLocked&&<div className="notice ledger-notice">The expense ledger is locked by the trip creator. New expenses and financial edits are disabled.</div>}{notice && <div className="notice">{notice}<button onClick={()=>setNotice("")}><X size={15}/></button></div>}
     <div className="workspace-stats"><article><small>Total expenses</small><strong>{currency(total,trip.currency)}</strong><span>{expenses.filter(item=>item.status==="confirmed").length} confirmed · {expenses.filter(item=>item.status==="reversed").length} reversed</span></article><article><small>People</small><strong>{members.length}</strong><span>Active trip members</span></article><article><small>My net balance</small><strong className={(balances.find(b=>b.user_id===userId)?.net_minor ?? 0)>=0?"positive":"negative"}>{currency(Number(balances.find(b=>b.user_id===userId)?.net_minor ?? 0),trip.currency)}</strong><span>{(balances.find(b=>b.user_id===userId)?.net_minor ?? 0)>=0?"You are owed":"You owe the group"}</span></article></div>
     <div className="workspace-columns"><section className="panel expense-panel"><div className="panel-head"><div><h2>Expense activity</h2><p>Confirmed expenses for this trip.</p></div><Receipt size={19}/></div>{loading?<div className="empty">Loading trip activity…</div>:expenses.length===0?<div className="empty"><div className="empty-icon"><Receipt/></div><h3>No expenses yet</h3><p>Add the first shared expense to start tracking the trip.</p><button className="primary" onClick={()=>setShowForm(true)}><Plus size={15}/> Add an expense</button></div>:<div className="expense-list">{expenses.map(exp=><article className="expense-row" key={exp.id}><div className="expense-category"><CircleDollarSign size={18}/></div><div className="expense-detail"><b>{exp.title}</b><small>{exp.category} · Paid by {nameOf(exp.paid_by)} · {new Date(exp.expense_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}</small></div><strong>{currency(Number(exp.amount_minor),trip.currency)}</strong><span className={exp.status==="reversed"?"reversed-status":"confirmed"}>{exp.status==="reversed"?"Reversed":<><CheckCircle2 size={13}/> Confirmed</>}</span><div className="expense-actions">{<button onClick={()=>void openExpenseDetails(exp)}>Details</button>}{exp.receipt_path&&<button onClick={()=>void openReceipt(exp.receipt_path!)}>Receipt</button>}{exp.status==="confirmed"&&(exp.created_by===userId||canReviewExpenses)&&<button onClick={()=>void openEdit(exp)}>Edit</button>}{exp.status==="confirmed"&&canReviewExpenses&&<button onClick={()=>void reverseExpense(exp)}>Reverse</button>}</div></article>)}</div>}</section>
