@@ -2,23 +2,21 @@
 
 AI-assisted collaborative group travel expense management.
 
-## Stack
-- React + TypeScript + Vite
-- Node.js + Express (Vercel serverless API)
-- Supabase PostgreSQL and Auth
-- Google Gemini API (server-side only)
-- Tesseract.js local OCR
+## Product baseline
+Implementation follows TripSplit PRD v2.0: React + TypeScript + Vite, Node.js + Express, Supabase PostgreSQL/Auth/Storage, Gemini API (server-only), browser-local Tesseract OCR, and Vercel deployment.
 
-## Status
-Initial repository bootstrap. Implementation will follow the approved TripSplit PRD v2.0.
-
-## Security
-Never commit `.env` files or server secrets. Copy `.env.example` to `.env` for local development. Keep Supabase service-role, database password, and Gemini API key server-side only.
+## Current implementation
+- Responsive TripSplit sign-in / registration experience.
+- Authenticated overview dashboard and trip creation flow.
+- Supabase browser client using publishable key only.
+- Initial relational schema for profiles, trips, memberships, expenses, splits, settlements, invitations, and activity.
+- RLS policies and a follow-up migration that avoids recursive membership-policy evaluation.
+- Express API foundation, health endpoint, validation endpoint, and Vercel serverless entry.
+- Integer-minor-unit expense split and zero-sum balance primitives with tests.
+- Environment template and security / setup documentation.
 
 ## Local setup
-1. Install Node.js LTS.
-2. Copy `.env.example` to `.env` and fill in credentials locally.
-3. Run `npm install`.
-4. Run `npm run dev`.
+See docs/SETUP.md. Never commit real environment files or server secrets.
 
-See `docs/SETUP.md` for detailed setup and deployment guidance.
+## Development status
+This is the first implementation foundation, not a completed production release. Expense lifecycle, invitation workflows, role administration, settlement confirmation, receipt storage, OCR, Gemini Smart Add, exports, end-to-end tests, and production hardening remain to be implemented and verified against the PRD.
