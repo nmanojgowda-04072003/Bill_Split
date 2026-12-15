@@ -114,6 +114,39 @@ app.get("/api/trips/:tripId/balances", requireUser, async (req, res) => {
 });
 
 
+
+app.post("/api/trips/:tripId/settlements", requireUser, async (req, res) => {
+  const tripId = z.uuid().safeParse(req.params.tripId);
+  const body = z.object({
+    recipientId: z.uuid(),
+    amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    note: z.string().max(300).optional(),
+    idempotencyKey: z.uuid().optional()
+  }).safeParse(req.body);
+  if (!tripId.success || !body.success) return res.status(400).json({ error: "VALIDATION_ERROR", details: body.success ? "Invalid trip ID." : body.error.flatten() });
+  const { data, error } = await res.locals.supabase.rpc("record_trip_settlement", {
+    p_trip_id: tripId.data,
+    p_recipient_id: body.data.recipientId,
+    p_amount_minor: body.data.amountMinor,
+    p_note: body.data.note ?? null,
+    p_idempotency_key: body.data.idempotencyKey ?? null
+  });
+  if (error) return res.status(error.code === "42501" ? 403 : error.code === "23505" ? 409 : 400).json({ error: "SETTLEMENT_RECORD_FAILED", message: error.message });
+  return res.status(201).json({ data });
+});
+
+app.post("/api/settlements/:settlementId/respond", requireUser, async (req, res) => {
+  const settlementId = z.uuid().safeParse(req.params.settlementId);
+  const body = z.object({ accept: z.boolean() }).safeParse(req.body);
+  if (!settlementId.success || !body.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "A valid settlement ID and accept boolean are required." });
+  const { data, error } = await res.locals.supabase.rpc("respond_to_settlement", {
+    p_settlement_id: settlementId.data,
+    p_accept: body.data.accept
+  });
+  if (error) return res.status(403).json({ error: "SETTLEMENT_RESPONSE_FAILED", message: error.message });
+  return res.status(200).json({ data });
+});
+
 app.get("/api/trips/:tripId/settlement-suggestions", requireUser, async (req, res) => {
   const tripId = z.uuid().safeParse(req.params.tripId);
   if (!tripId.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Invalid trip ID." });
