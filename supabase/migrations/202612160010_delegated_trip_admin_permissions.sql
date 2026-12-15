@@ -76,7 +76,9 @@ begin
     and m.user_id=p_user_id and m.status='active' and m.role<>'creator') then
     raise exception 'ACTIVE_MEMBER_NOT_FOUND' using errcode='P0002';
   end if;
-  perform 1 from public.trips where id=p_trip_id for update;\n  if not found then raise exception 'TRIP_NOT_FOUND' using errcode='P0002'; end if;\n  if p_permissions is null or jsonb_typeof(p_permissions)<>'object' then raise exception 'INVALID_PERMISSION_OBJECT' using errcode='22023'; end if;
+  perform 1 from public.trips where id=p_trip_id for update;
+  if not found then raise exception 'TRIP_NOT_FOUND' using errcode='P0002'; end if;
+  if p_permissions is null or jsonb_typeof(p_permissions)<>'object' then raise exception 'INVALID_PERMISSION_OBJECT' using errcode='22023'; end if;
   if exists(select 1 from jsonb_object_keys(p_permissions) as keys(key)
     where key not in ('is_admin','manage_invitations','approve_requests','manage_members','review_expenses')) then
     raise exception 'UNKNOWN_PERMISSION_KEY' using errcode='22023';
