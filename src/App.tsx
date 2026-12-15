@@ -1,7 +1,7 @@
 import {useEffect,useState,lazy,Suspense} from "react";
 const TripWorkspace = lazy(()=>import("./features/trips/TripWorkspace"));
 import type {FormEvent} from "react";
-import {ArrowRight,CalendarDays,Compass,Home,LogOut,MapPin,Menu,MoreHorizontal,Plane,Plus,ReceiptText,Settings,ShieldCheck,Sparkles,Users,Wallet,X,CircleHelp,Sun,Moon} from "lucide-react";
+import {ArrowRight,CalendarDays,Compass,Home,LogOut,MapPin,Menu,Plane,Plus,ReceiptText,Settings,ShieldCheck,Sparkles,Users,Wallet,X,CircleHelp,Sun,Moon} from "lucide-react";
 import {isSupabaseConfigured,supabase} from "./lib/supabase";
 import NotificationCenter from "./features/notifications/NotificationCenter";
 type Trip={id:string;name:string;destination:string;start_date:string;end_date:string;currency:string;status:string;estimated_budget_minor:number|null};
