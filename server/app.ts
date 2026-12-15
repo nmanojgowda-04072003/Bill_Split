@@ -364,7 +364,7 @@ app.post("/api/invitations/accept", requireUser, async (req, res) => {
   const tokenHash = createHash("sha256").update(body.data.token).digest("hex");
   const { data, error } = await res.locals.supabase.rpc("accept_trip_invitation", { p_token_hash: tokenHash });
   if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "INVITATION_ACCEPT_FAILED", message: error.message });
-  return res.status(200).json({ data: { tripId: data } });
+  return res.status(200).json({ data: { tripId: data, requestStatus: "pending" } });
 });
 
 app.get("/api/trips/:tripId/settlement-suggestions", requireUser, async (req, res) => {
