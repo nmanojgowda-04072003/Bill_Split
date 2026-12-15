@@ -185,6 +185,57 @@ app.get("/api/trips/:tripId/balances", requireUser, async (req, res) => {
 
 
 
+app.put("/api/trips/:tripId/admins/:userId", requireUser, async (req, res) => {
+  const tripId=z.uuid().safeParse(req.params.tripId);
+  const userId=z.uuid().safeParse(req.params.userId);
+  const body=z.object({
+    isAdmin:z.boolean(),
+    manage_invitations:z.boolean().default(false),
+    approve_requests:z.boolean().default(false),
+    manage_members:z.boolean().default(false),
+    review_expenses:z.boolean().default(false)
+  }).strict().safeParse(req.body);
+  if(!tripId.success||!userId.success||!body.success)
+    return res.status(400).json({error:"VALIDATION_ERROR",message:"Invalid trip, member, or permission values."});
+  const {data,error}=await res.locals.supabase.rpc("set_trip_admin_permissions",{
+    p_trip_id:tripId.data,p_user_id:userId.data,
+    p_permissions:{
+      is_admin:body.data.isAdmin,
+      manage_invitations:body.data.manage_invitations,
+      approve_requests:body.data.approve_requests,
+      manage_members:body.data.manage_members,
+      review_expenses:body.data.review_expenses
+    }
+  });
+  if(error)return res.status(error.code==="42501"?403:400).json({error:"ADMIN_PERMISSION_UPDATE_FAILED",message:error.message});
+  return res.status(200).json({data:{isAdmin:body.data.isAdmin,permissions:data}});
+});
+
+app.post("/api/trips/:tripId/join-requests/:userId/review", requireUser, async (req, res) => {
+  const tripId=z.uuid().safeParse(req.params.tripId);
+  const userId=z.uuid().safeParse(req.params.userId);
+  const body=z.object({approve:z.boolean()}).strict().safeParse(req.body);
+  if(!tripId.success||!userId.success||!body.success)
+    return res.status(400).json({error:"VALIDATION_ERROR",message:"Invalid join request review."});
+  const {data,error}=await res.locals.supabase.rpc("review_trip_join_request",{
+    p_trip_id:tripId.data,p_user_id:userId.data,p_approve:body.data.approve
+  });
+  if(error)return res.status(error.code==="42501"?403:400).json({error:"JOIN_REQUEST_REVIEW_FAILED",message:error.message});
+  return res.status(200).json({data:{userId:data.user_id,status:data.status}});
+});
+
+app.delete("/api/trips/:tripId/members/:userId", requireUser, async (req, res) => {
+  const tripId=z.uuid().safeParse(req.params.tripId);
+  const userId=z.uuid().safeParse(req.params.userId);
+  if(!tripId.success||!userId.success)
+    return res.status(400).json({error:"VALIDATION_ERROR",message:"Invalid trip or member ID."});
+  const {data,error}=await res.locals.supabase.rpc("manage_trip_member",{
+    p_trip_id:tripId.data,p_user_id:userId.data,p_action:"remove"
+  });
+  if(error)return res.status(error.code==="42501"?403:400).json({error:"MEMBER_REMOVAL_FAILED",message:error.message});
+  return res.status(200).json({data:{userId:data.user_id,status:data.status}});
+});
+
 app.post("/api/trips/:tripId/ledger", requireUser, async (req, res) => {
   const tripId=z.uuid().safeParse(req.params.tripId);
   const body=z.object({locked:z.boolean()}).safeParse(req.body);
