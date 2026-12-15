@@ -9,11 +9,13 @@ export async function extractReceiptText(file: File, onProgress?: (value:number)
 
   const { createWorker } = await import("tesseract.js");
   const pdfjs = isPdf ? await import("pdfjs-dist") : null;
-  if (pdfjs) pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+  if (pdfjs) {
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+  }
   const worker = await createWorker("eng");
   try {
     if (isImage) {
-      const result = await worker.recognize(file, {}, { text: true });
+      const result = await worker.recognize(file);
       onProgress?.(100);
       return result.data.text.trim();
     }
@@ -46,14 +48,10 @@ export async function extractReceiptText(file: File, onProgress?: (value:number)
       onProgress?.(Math.round((pageNumber / pageCount) * 100));
     }
 
-    const combined = textPages.filter(Boolean).join("
-
-");
+    const combined = textPages.filter(Boolean).join("\n\n");
     if (!combined.trim()) throw new Error("No readable text was found. Enter the expense manually.");
     if (pdf.numPages > MAX_PDF_PAGES) {
-      return combined + "
-
-[Only the first 10 pages were processed.]";
+      return combined + "\n\n[Only the first 10 pages were processed.]";
     }
     return combined;
   } finally {
