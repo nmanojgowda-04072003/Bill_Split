@@ -55,6 +55,8 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [participants, setParticipants] = useState<string[]>([userId]);
   const [date, setDate] = useState(new Date().toISOString().slice(0,10));
 
+  const nameOf = (id:string) => members.find(m=>m.user_id===id)?.profiles?.full_name || members.find(m=>m.user_id===id)?.profiles?.email || "Trip member";
+
   async function refresh() {
     if (!supabase) return;
     setLoading(true);
@@ -324,7 +326,6 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     setBusy(false);
   }
 
-  const nameOf = (id:string) => members.find(m=>m.user_id===id)?.profiles?.full_name || members.find(m=>m.user_id===id)?.profiles?.email || "Trip member";
   async function exportReport(format:"pdf"|"xlsx") {
     setExportBusy(true);
     try {
