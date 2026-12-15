@@ -32,7 +32,7 @@ security definer
 set search_path=public,pg_temp
 set row_security=off
 as $$
-  select exists(
+  select p_user_id=auth.uid() and (exists(
     select 1 from public.trip_members m
     where m.trip_id=p_trip_id and m.user_id=p_user_id
       and m.status='active' and m.role='creator'
@@ -50,10 +50,21 @@ as $$
         when 'review_expenses' then ap.can_review_expenses
         else false
       end
-  );
-$$;
+  ));
+$;
 revoke all on function public.has_trip_admin_permission(uuid,uuid,text) from public;
--- Internal authorization helper: callable only by privileged function owners.
+grant execute on function public.has_trip_admin_permission(uuid,uuid,text) to authenticated;
+
+drop policy if exists "members read membership" on public.trip_members;
+create policy "members read active membership and authorized pending requests"
+on public.trip_members for select to authenticated
+using (
+  public.is_active_trip_member(trip_id)
+  and (
+    status='active'
+    or public.has_trip_admin_permission(trip_id,auth.uid(),'approve_requests')
+  )
+);
 
 create or replace function public.set_trip_admin_permissions(
   p_trip_id uuid,p_user_id uuid,p_permissions jsonb
