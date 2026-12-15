@@ -4,7 +4,8 @@ import type {FormEvent} from "react";
 import {ArrowRight,Bell,CalendarDays,Compass,Home,LogOut,MapPin,Menu,MoreHorizontal,Plane,Plus,ReceiptText,Settings,ShieldCheck,Sparkles,Users,Wallet,X,CircleHelp} from "lucide-react";
 import {isSupabaseConfigured,supabase} from "./lib/supabase";
 type Trip={id:string;name:string;destination:string;start_date:string;end_date:string;currency:string;status:string};
-const fmtDate=(s:string)=>new Date(s).toLocaleDateString("en-IN",{day:"numeric",month:"short"});\nconst inviteToken = window.location.pathname.startsWith("/invite/") ? decodeURIComponent(window.location.pathname.split("/").pop() || "") : "";
+const fmtDate=(s:string)=>new Date(s).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+const inviteToken = window.location.pathname.startsWith("/invite/") ? decodeURIComponent(window.location.pathname.split("/").pop() || "") : "";
 export default function App(){
  const [session,setSession]=useState<any>(null),[trips,setTrips]=useState<Trip[]>([]),[selectedTrip,setSelectedTrip]=useState<Trip|null>(null),[loading,setLoading]=useState(true),[mode,setMode]=useState<"login"|"signup">("login"),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[name,setName]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[modal,setModal]=useState(false),[mobile,setMobile]=useState(false);
  const [form,setForm]=useState({name:"",destination:"",start_date:"",end_date:"",currency:"INR",description:""});
