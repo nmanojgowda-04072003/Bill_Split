@@ -1,0 +1,106 @@
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, CheckCircle2, CircleDollarSign } from "lucide-react";
+import { supabase } from "../../lib/supabase";
+
+type Trip = { id: string; name: string; destination: string; start_date: string; end_date: string; currency: string; status: string };
+type Member = { user_id: string; role: string; profiles?: { full_name: string; email: string } | null };
+type Expense = { id: string; title: string; category: string; amount_minor: number; expense_date: string; paid_by: string; status: string; profiles?: { full_name: string } | null };
+
+const currency = (minor: number, code: string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: code, maximumFractionDigits: 2 }).format(minor / 100);
+
+export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; userId: string; onBack: () => void }) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [balances, setBalances] = useState<Array<{user_id:string;net_minor:number}>>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState("food");
+  const [paidBy, setPaidBy] = useState(userId);
+  const [participants, setParticipants] = useState<string[]>([userId]);
+  const [date, setDate] = useState(new Date().toISOString().slice(0,10));
+
+  async function refresh() {
+    if (!supabase) return;
+    setLoading(true);
+    const [memberResult, expenseResult, balanceResult] = await Promise.all([
+      supabase.from("trip_members").select("user_id,role,profiles(full_name,email)").eq("trip_id", trip.id).eq("status", "active"),
+      supabase.from("expenses").select("id,title,category,amount_minor,expense_date,paid_by,status,profiles!expenses_paid_by_fkey(full_name)").eq("trip_id", trip.id).eq("status", "confirmed").order("expense_date", {ascending:false}).limit(50),
+      supabase.rpc("get_trip_net_balances", {p_trip_id:trip.id})
+    ]);
+    if (memberResult.error) setNotice("Could not load trip members. Check the membership policies.");
+    else {
+      const loaded = (memberResult.data ?? []) as unknown as Member[];
+      setMembers(loaded);
+      setParticipants(current => current.length ? current.filter(id => loaded.some(m => m.user_id === id)) : loaded.map(m => m.user_id));
+    }
+    if (expenseResult.error) setNotice("Could not load expenses. Please refresh and try again.");
+    else setExpenses((expenseResult.data ?? []) as unknown as Expense[]);
+    if (balanceResult.error) setNotice("Could not calculate balances.");
+    else setBalances((balanceResult.data ?? []) as Array<{user_id:string;net_minor:number}>);
+    setLoading(false);
+  }
+
+  useEffect(() => { void refresh(); }, [trip.id]);
+
+  const total = useMemo(() => expenses.reduce((sum, item) => sum + Number(item.amount_minor), 0), [expenses]);
+  const split = useMemo(() => {
+    const cents = Math.round(Number(amount) * 100);
+    if (!Number.isSafeInteger(cents) || cents <= 0 || participants.length === 0) return [];
+    const base = Math.floor(cents / participants.length);
+    const remainder = cents % participants.length;
+    return participants.map((id, index) => ({ userId:id, shareMinor:base + (index < remainder ? 1 : 0) }));
+  }, [amount, participants]);
+
+  async function addExpense(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    if (split.reduce((sum, s) => sum + s.shareMinor, 0) !== Math.round(Number(amount) * 100)) {
+      setNotice("The participant shares do not reconcile. Check the amount and participants."); return;
+    }
+    setBusy(true); setNotice("");
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { setBusy(false); setNotice("Your session expired. Please sign in again."); return; }
+    const response = await fetch(`/api/trips/${trip.id}/expenses`, {
+      method:"POST",
+      headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},
+      body:JSON.stringify({
+        title, amountMinor:Math.round(Number(amount)*100),
+        expenseDate:new Date(`${date}T12:00:00`).toISOString(),
+        paidBy, category, splitMethod:"equal", splits:split,
+        idempotencyKey:crypto.randomUUID()
+      })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) setNotice(result.message || "Expense could not be saved. Your data has not been confirmed.");
+    else {
+      setShowForm(false); setTitle(""); setAmount("");
+      await refresh();
+    }
+    setBusy(false);
+  }
+
+  const nameOf = (id:string) => members.find(m=>m.user_id===id)?.profiles?.full_name || members.find(m=>m.user_id===id)?.profiles?.email || "Trip member";
+
+  return <div className="workspace-page">
+    <button className="back-link" onClick={onBack}><ArrowLeft size={16}/> All trips</button>
+    <div className="trip-hero"><div><span className="eyebrow">TRIP WORKSPACE</span><h1>{trip.name}</h1><p><MapPin size={14}/> {trip.destination} <span>·</span> <CalendarDays size={14}/> {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</p></div><button className="primary" onClick={()=>setShowForm(true)}><Plus size={16}/> Add expense</button></div>
+    {notice && <div className="notice">{notice}<button onClick={()=>setNotice("")}><X size={15}/></button></div>}
+    <div className="workspace-stats"><article><small>Total expenses</small><strong>{currency(total,trip.currency)}</strong><span>{expenses.length} confirmed records</span></article><article><small>People</small><strong>{members.length}</strong><span>Active trip members</span></article><article><small>My net balance</small><strong className={(balances.find(b=>b.user_id===userId)?.net_minor ?? 0)>=0?"positive":"negative"}>{currency(Number(balances.find(b=>b.user_id===userId)?.net_minor ?? 0),trip.currency)}</strong><span>{(balances.find(b=>b.user_id===userId)?.net_minor ?? 0)>=0?"You are owed":"You owe the group"}</span></article></div>
+    <div className="workspace-columns"><section className="panel expense-panel"><div className="panel-head"><div><h2>Expense activity</h2><p>Confirmed expenses for this trip.</p></div><Receipt size={19}/></div>{loading?<div className="empty">Loading trip activity…</div>:expenses.length===0?<div className="empty"><div className="empty-icon"><Receipt/></div><h3>No expenses yet</h3><p>Add the first shared expense to start tracking the trip.</p><button className="primary" onClick={()=>setShowForm(true)}><Plus size={15}/> Add an expense</button></div>:<div className="expense-list">{expenses.map(exp=><article className="expense-row" key={exp.id}><div className="expense-category"><CircleDollarSign size={18}/></div><div className="expense-detail"><b>{exp.title}</b><small>{exp.category} · Paid by {nameOf(exp.paid_by)} · {new Date(exp.expense_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}</small></div><strong>{currency(Number(exp.amount_minor),trip.currency)}</strong><span className="confirmed"><CheckCircle2 size={13}/> Confirmed</span></article>)}</div>}</section>
+      <aside className="member-panel"><div className="panel-head"><div><h2>Trip members</h2><p>People sharing this trip.</p></div><Users size={19}/></div><div className="member-list">{members.map(m=><div className="member-row" key={m.user_id}><div className="avatar">{(m.profiles?.full_name || m.profiles?.email || "?").slice(0,1).toUpperCase()}</div><div><b>{m.profiles?.full_name || m.profiles?.email || "Trip member"}</b><small>{m.role}</small></div><span className="member-balance">{currency(Number(balances.find(b=>b.user_id===m.user_id)?.net_minor ?? 0),trip.currency)}</span></div>)}</div></aside>
+    </div>
+    {showForm&&<div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal expense-modal"><header><div><small>RECORD A SHARED COST</small><h2>Add an expense</h2><p>Choose who paid and who participated. Shares are calculated in paise.</p></div><button className="icon" onClick={()=>setShowForm(false)}><X/></button></header><form onSubmit={addExpense}>
+      <label>What was it for?<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Dinner, petrol, hotel"/></label>
+      <div className="form-row"><label>Amount ({trip.currency})<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00"/></label><label>Date<input required type="date" value={date} onChange={e=>setDate(e.target.value)}/></label></div>
+      <label>Category<select value={category} onChange={e=>setCategory(e.target.value)}><option value="food">Food & dining</option><option value="transport">Transport</option><option value="stay">Accommodation</option><option value="activities">Activities</option><option value="shopping">Shopping</option><option value="other">Other</option></select></label>
+      <label>Paid by<select value={paidBy} onChange={e=>setPaidBy(e.target.value)}>{members.map(m=><option key={m.user_id} value={m.user_id}>{nameOf(m.user_id)}</option>)}</select></label>
+      <div className="participant-select"><div className="participant-head"><b>Who shared this expense?</b><small>{participants.length} of {members.length} selected</small></div>{members.map(m=><label className="participant-option" key={m.user_id}><input type="checkbox" checked={participants.includes(m.user_id)} onChange={e=>setParticipants(current=>e.target.checked?[...current,m.user_id]:current.filter(id=>id!==m.user_id))}/><span>{nameOf(m.user_id)}</span></label>)}</div>
+      <div className="split-preview"><div><span>Equal split preview</span><b>{split.length?currency(split[0].shareMinor,trip.currency):"—"} / person</b></div><small>Total shares: {split.length?currency(split.reduce((s,x)=>s+x.shareMinor,0),trip.currency):"—"}</small></div>
+      <button className="primary full" disabled={busy||!split.length||!participants.includes(paidBy)}>{busy?"Saving expense…":"Save confirmed expense"}</button>
+    </form></section></div>}
+  </div>;
+}
