@@ -11,7 +11,8 @@ create or replace function public.create_expense_with_splits(
   p_description text,
   p_split_method public.split_method,
   p_splits jsonb,
-  p_idempotency_key uuid default null
+  p_idempotency_key uuid default null,
+  p_receipt_path text default null
 )
 returns public.expenses
 language plpgsql
@@ -65,13 +66,20 @@ begin
     raise exception 'INVALID_SPLIT_MEMBER_OR_AMOUNT' using errcode = '22023';
   end if;
 
+  if p_receipt_path is not null and (
+    p_receipt_path not like p_trip_id::text || '/' || auth.uid()::text || '/%'
+    or not exists(select 1 from storage.objects o where o.bucket_id='trip-receipts' and o.name=p_receipt_path)
+  ) then
+    raise exception 'INVALID_RECEIPT_PATH' using errcode = '42501';
+  end if;
+
   insert into public.expenses (
     trip_id, paid_by, created_by, title, description, category,
-    amount_minor, expense_date, split_method, status, source, idempotency_key
+    amount_minor, expense_date, split_method, status, source, idempotency_key, receipt_path
   ) values (
     p_trip_id, p_paid_by, p_created_by, trim(p_title), p_description,
     coalesce(nullif(trim(p_category), ''), 'other'), p_amount_minor,
-    p_expense_date, p_split_method, 'confirmed', 'manual', p_idempotency_key
+    p_expense_date, p_split_method, 'confirmed', 'manual', p_idempotency_key, p_receipt_path
   ) returning * into v_expense;
 
   insert into public.expense_splits(expense_id, user_id, share_minor)
@@ -89,7 +97,7 @@ exception
 end;
 $$;
 
-revoke all on function public.create_expense_with_splits(uuid,text,bigint,timestamptz,uuid,uuid,text,text,public.split_method,jsonb,uuid) from public;
+revoke all on function public.create_expense_with_splits(uuid,text,bigint,timestamptz,uuid,uuid,text,text,public.split_method,jsonb,uuid,text) from public;
 grant execute on function public.create_expense_with_splits(uuid,text,bigint,timestamptz,uuid,uuid,text,text,public.split_method,jsonb,uuid) to authenticated;
 
 create or replace function public.get_trip_net_balances(p_trip_id uuid)
