@@ -21,6 +21,7 @@ Implementation follows TripSplit PRD v2.0: React + TypeScript + Vite, Node.js + 
 - Creator-delegated trip-admin permissions for invitations, join approvals, member removal, and expense review.
 - Planned trip budgets with actual spend, remaining amount, percentage used, and near/over-budget indicators.
 - Analytics for spending trends, member contributions, category counts, and outstanding balances.
+- In-app notifications generated from activity events, with unread counts and mark-one/mark-all actions.
 - Expense edit/reversal database workflows with revision snapshots and activity events.
 - Environment template and security / setup documentation.
 
@@ -28,4 +29,4 @@ Implementation follows TripSplit PRD v2.0: React + TypeScript + Vite, Node.js + 
 See docs/SETUP.md. Never commit real environment files or server secrets.
 
 ## Development status
-This is the first implementation foundation, not a completed production release. In-app notifications, full end-to-end/security tests, production database verification, and deployment hardening remain to be implemented and verified against the PRD.
+This is the first implementation foundation, not a completed production release. Full end-to-end/security tests, production database verification, and deployment hardening remain to be implemented and verified against the PRD.
