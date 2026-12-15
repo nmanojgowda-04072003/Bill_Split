@@ -4,6 +4,7 @@ import cors from "cors";
 import rateLimit from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { suggestSettlements } from "./financial/settlement";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -110,6 +111,24 @@ app.get("/api/trips/:tripId/balances", requireUser, async (req, res) => {
   const { data, error } = await res.locals.supabase.rpc("get_trip_net_balances", { p_trip_id: tripId.data });
   if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "BALANCE_QUERY_FAILED", message: error.message });
   return res.status(200).json({ data });
+});
+
+
+app.get("/api/trips/:tripId/settlement-suggestions", requireUser, async (req, res) => {
+  const tripId = z.uuid().safeParse(req.params.tripId);
+  if (!tripId.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Invalid trip ID." });
+  const { data, error } = await res.locals.supabase.rpc("get_trip_net_balances", { p_trip_id: tripId.data });
+  if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "BALANCE_QUERY_FAILED", message: error.message });
+  try {
+    const balances = (data ?? []).map((item: { user_id: string; net_minor: string | number }) => ({
+      userId: item.user_id,
+      netMinor: Number(item.net_minor)
+    }));
+    const transfers = suggestSettlements(balances);
+    return res.status(200).json({ data: transfers });
+  } catch {
+    return res.status(422).json({ error: "SETTLEMENT_RECONCILIATION_FAILED", message: "Balances could not be reconciled. No settlement was created." });
+  }
 });
 
 app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND", message: "The requested API route does not exist." }));
