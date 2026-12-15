@@ -297,12 +297,21 @@ app.get("/api/trips/:tripId/settlement-suggestions", requireUser, async (req, re
   if (!tripId.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Invalid trip ID." });
   const { data, error } = await res.locals.supabase.rpc("get_trip_net_balances", { p_trip_id: tripId.data });
   if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "BALANCE_QUERY_FAILED", message: error.message });
+  const { data: pending, error: pendingError } = await res.locals.supabase
+    .from("settlements").select("payer_id,recipient_id,amount_minor")
+    .eq("trip_id", tripId.data).eq("status", "pending");
+  if (pendingError) return res.status(400).json({ error: "PENDING_SETTLEMENT_QUERY_FAILED", message: "Pending repayments could not be loaded." });
   try {
     const balances = (data ?? []).map((item: { user_id: string; net_minor: string | number }) => ({
       userId: item.user_id,
       netMinor: Number(item.net_minor)
     }));
-    const transfers = suggestSettlements(balances);
+    const adjusted = new Map(balances.map((item: {userId:string;netMinor:number}) => [item.userId,item.netMinor]));
+    for (const item of pending ?? []) {
+      adjusted.set(item.payer_id, (adjusted.get(item.payer_id) ?? 0) + Number(item.amount_minor));
+      adjusted.set(item.recipient_id, (adjusted.get(item.recipient_id) ?? 0) - Number(item.amount_minor));
+    }
+    const transfers = suggestSettlements([...adjusted.entries()].map(([userId,netMinor])=>({userId,netMinor})));
     return res.status(200).json({ data: transfers });
   } catch {
     return res.status(422).json({ error: "SETTLEMENT_RECONCILIATION_FAILED", message: "Balances could not be reconciled. No settlement was created." });
