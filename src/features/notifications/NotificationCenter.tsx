@@ -47,7 +47,7 @@ export default function NotificationCenter({onOpenTrip}:{onOpenTrip:(tripId:stri
       }
     }
     setOpen(false);
-    onOpenTrip(item.trip_id);
+    if(item.notification_type!=="member.request_rejected"&&item.notification_type!=="member.removed")onOpenTrip(item.trip_id);
   }
 
   async function markAllRead() {
