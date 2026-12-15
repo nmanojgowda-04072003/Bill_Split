@@ -153,8 +153,10 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     let weights:bigint[];
     let meta:Array<{basisPoints?:number;shareUnits?:number}>=participants.map(()=>({}));
     if(splitMethod==="percentage"){
-      const points=participants.map(id=>{
-        const m=/^(\d{1,3})(?:\.(\d{1,2}))?$/.exec((splitValues[id]??"").trim());
+      const points=participants.map((id,index)=>{
+        const base=Math.floor(10000/participants.length);
+        const defaultBps=base+(index===participants.length-1?10000-base*participants.length:0);
+        const m=/^(\d{1,3})(?:\.(\d{1,2}))?$/.exec((splitValues[id]??(defaultBps/100).toFixed(2)).trim());
         return m?Number(m[1])*100+Number((m[2]??"").padEnd(2,"0")||"0"):NaN;
       });
       if(points.some(v=>!Number.isSafeInteger(v)||v<0)||points.reduce((s,v)=>s+v,0)!==10000)return [];
@@ -503,7 +505,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
       <label>Paid by<select value={paidBy} onChange={e=>setPaidBy(e.target.value)}>{members.map(m=><option key={m.user_id} value={m.user_id}>{nameOf(m.user_id)}</option>)}</select></label>
       {!editingExpense&&<label>Receipt attachment (optional)<input type="file" accept="image/*,application/pdf" onChange={e=>setReceiptFile(e.target.files?.[0]??null)}/></label>}
       <div className="participant-select"><div className="participant-head"><b>Who shared this expense?</b><small>{participants.length} of {members.length} selected</small></div><div className="participant-tools"><button type="button" onClick={()=>setParticipants(members.map(m=>m.user_id))}>Select all</button><button type="button" onClick={()=>setParticipants([])}>Clear all</button></div>{members.map(m=><label className="participant-option" key={m.user_id}><input type="checkbox" checked={participants.includes(m.user_id)} onChange={e=>setParticipants(current=>e.target.checked?[...current,m.user_id]:current.filter(id=>id!==m.user_id))}/><span>{nameOf(m.user_id)}</span></label>)}</div>
-      <label>Split method<select value={splitMethod} onChange={e=>setSplitMethod(e.target.value as typeof splitMethod)}><option value="equal">Equal split</option><option value="exact">Exact amounts</option><option value="percentage">Percentage split</option><option value="shares">Share-based split</option></select></label>
+      <label>Split method<select value={splitMethod} onChange={e=>{setSplitMethod(e.target.value as typeof splitMethod);setSplitValues({});}}><option value="equal">Equal split</option><option value="exact">Exact amounts</option><option value="percentage">Percentage split</option><option value="shares">Share-based split</option></select></label>
       {splitMethod!=="equal"&&<div className="split-inputs"><b>{splitMethod==="exact"?"Amount per participant":splitMethod==="percentage"?"Percentage per participant":"Share units per participant"}</b>{participants.map(id=><label key={id}>{nameOf(id)}<input required type="text" inputMode={splitMethod==="shares"?"numeric":"decimal"} value={splitValues[id]??(splitMethod==="shares"?"1":splitMethod==="percentage"?(Math.floor(10000/Math.max(participants.length,1))+(participants.indexOf(id)===participants.length-1?10000-Math.floor(10000/Math.max(participants.length,1))*participants.length:0))/100+"":"")} onChange={e=>setSplitValues(current=>({...current,[id]:e.target.value}))} placeholder={splitMethod==="exact"?"0.00":splitMethod==="percentage"?"0.00":"1"}/></label>)}</div>}
       <div className="split-preview"><div><span>{splitMethod==="equal"?"Equal split":splitMethod==="exact"?"Exact amounts":splitMethod==="percentage"?"Percentage split":"Share-based split"}</span><b>{split.length?currency(split[0].shareMinor,trip.currency):"Check split inputs"}</b></div><small>{split.length?"Total allocated: "+currency(split.reduce((s,x)=>s+x.shareMinor,0),trip.currency):"Split must reconcile exactly with the expense total."}</small></div>
       <button className="primary full" disabled={busy||!split.length}>{busy?"Saving expense…":editingExpense?"Save changes":"Save confirmed expense"}</button>
