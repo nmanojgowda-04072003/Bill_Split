@@ -57,6 +57,34 @@ async function requireUser(req: express.Request, res: express.Response, next: ex
   }
 }
 
+app.get("/api/notifications", requireUser, async (_req, res) => {
+  const userId=res.locals.user.id as string;
+  const [itemsResult,countResult]=await Promise.all([
+    res.locals.supabase.from("notifications")
+      .select("id,trip_id,notification_type,title,message,reference_type,reference_id,is_read,created_at")
+      .eq("user_id",userId).order("created_at",{ascending:false}).limit(50),
+    res.locals.supabase.from("notifications")
+      .select("id",{count:"exact",head:true}).eq("user_id",userId).eq("is_read",false)
+  ]);
+  if(itemsResult.error||countResult.error)
+    return res.status(400).json({error:"NOTIFICATIONS_UNAVAILABLE",message:"Notifications could not be loaded."});
+  return res.status(200).json({data:itemsResult.data??[],unreadCount:countResult.count??0});
+});
+
+app.patch("/api/notifications/:notificationId/read", requireUser, async (req, res) => {
+  const notificationId=z.uuid().safeParse(req.params.notificationId);
+  if(!notificationId.success)return res.status(400).json({error:"VALIDATION_ERROR",message:"Invalid notification ID."});
+  const {data,error}=await res.locals.supabase.rpc("mark_trip_notification_read",{p_notification_id:notificationId.data});
+  if(error)return res.status(400).json({error:"NOTIFICATION_UPDATE_FAILED",message:"Notification could not be marked as read."});
+  return res.status(200).json({data:{updated:Boolean(data)}});
+});
+
+app.post("/api/notifications/read-all", requireUser, async (_req, res) => {
+  const {data,error}=await res.locals.supabase.rpc("mark_all_trip_notifications_read");
+  if(error)return res.status(400).json({error:"NOTIFICATION_UPDATE_FAILED",message:"Notifications could not be marked as read."});
+  return res.status(200).json({data:{updatedCount:Number(data??0)}});
+});
+
 app.post("/api/validate/trip", (req, res) => {
   const schema = z.object({
     name: z.string().trim().min(1).max(80),
