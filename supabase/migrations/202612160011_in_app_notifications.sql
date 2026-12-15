@@ -1,6 +1,6 @@
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
-  activity_event_id uuid not null unique references public.activity_events(id) on delete cascade,
+  activity_event_id uuid not null references public.activity_events(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   trip_id uuid not null references public.trips(id) on delete cascade,
   notification_type text not null,
@@ -9,7 +9,8 @@ create table public.notifications (
   reference_type text,
   reference_id uuid,
   is_read boolean not null default false,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique(activity_event_id,user_id)
 );
 create index notifications_user_unread_idx on public.notifications(user_id,is_read,created_at desc);
 create index notifications_user_created_idx on public.notifications(user_id,created_at desc);
