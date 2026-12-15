@@ -4,6 +4,7 @@ import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, Check
 import { extractReceiptText, redactSensitiveText } from "../receipts/ocr";
 import { exportTripPdf, exportTripExcel } from "../reports/export";
 import { supabase } from "../../lib/supabase";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 type Trip = { id: string; name: string; destination: string; start_date: string; end_date: string; currency: string; status: string };
 type Member = { user_id: string; role: string; profiles?: { full_name: string; email: string } | null };
@@ -76,6 +77,11 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   useEffect(() => { void refresh(); }, [trip.id]);
 
   const total = useMemo(() => expenses.reduce((sum, item) => sum + Number(item.amount_minor), 0), [expenses]);
+  const categoryTotals = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const item of expenses) totals.set(item.category, (totals.get(item.category) ?? 0) + Number(item.amount_minor));
+    return [...totals.entries()].map(([name, value]) => ({ name, value }));
+  }, [expenses]);
   const split = useMemo(() => {
     const cents = Math.round(Number(amount) * 100);
     if (!Number.isSafeInteger(cents) || cents <= 0 || participants.length === 0) return [];
