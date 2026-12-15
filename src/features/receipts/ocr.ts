@@ -23,7 +23,6 @@ export async function extractReceiptText(file: File, onProgress?: (value:number)
     const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
     const pageCount = Math.min(pdf.numPages, MAX_PDF_PAGES);
     const textPages: string[] = [];
-    let hasScannedPages = false;
 
     for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
@@ -36,7 +35,6 @@ export async function extractReceiptText(file: File, onProgress?: (value:number)
       if (extracted.length > 20) {
         textPages.push(extracted);
       } else {
-        hasScannedPages = true;
         const viewport = page.getViewport({ scale: 1.6 });
         const canvas = document.createElement("canvas");
         canvas.width = Math.ceil(viewport.width);
