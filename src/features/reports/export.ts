@@ -1,5 +1,5 @@
 export type ReportTrip = {
-  name: string; destination: string; currency: string; start_date: string; end_date: string;
+  name: string; destination: string; currency: string; start_date: string; end_date: string; estimated_budget_minor?: number|null;
 };
 export type ReportExpense = {
   title: string; category: string; amount_minor: number; expense_date: string; paid_by: string;
@@ -34,6 +34,11 @@ export async function exportTripPdf(args: {
   doc.text("Generated " + new Date().toLocaleString("en-IN"), 16, 44);
   doc.setFont("helvetica", "bold");
   doc.text("Total confirmed expenses: " + formatMoney(total, trip.currency), 16, 56);
+  if (trip.estimated_budget_minor != null) {
+    doc.setFont("helvetica", "normal");
+    doc.text("Planned budget: " + formatMoney(trip.estimated_budget_minor, trip.currency), 16, 62);
+    doc.text("Remaining budget: " + formatMoney(trip.estimated_budget_minor - total, trip.currency), 16, 68);
+  }
   doc.setFontSize(12);
   doc.text("Expense ledger", 16, 69);
   let y = 77;
