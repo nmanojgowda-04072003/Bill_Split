@@ -189,6 +189,15 @@ app.get("/api/trips/:tripId/balances", requireUser, async (req, res) => {
 
 
 
+app.post("/api/trips/:tripId/ledger", requireUser, async (req, res) => {
+  const tripId=z.uuid().safeParse(req.params.tripId);
+  const body=z.object({locked:z.boolean()}).safeParse(req.body);
+  if(!tripId.success||!body.success)return res.status(400).json({error:"VALIDATION_ERROR",message:"Provide a valid trip ID and ledger state."});
+  const {data,error}=await res.locals.supabase.rpc("set_trip_ledger_lock",{p_trip_id:tripId.data,p_locked:body.data.locked});
+  if(error)return res.status(error.code==="42501"?403:400).json({error:"LEDGER_UPDATE_FAILED",message:error.message});
+  return res.status(200).json({data:{ledgerLocked:data.ledger_locked}});
+});
+
 app.patch("/api/expenses/:expenseId", requireUser, async (req, res) => {
   const expenseId = z.uuid().safeParse(req.params.expenseId);
   const body = z.object({
