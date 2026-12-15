@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, CheckCircle2, CircleDollarSign, UserPlus, Copy, Sparkles, FileUp, ShieldCheck } from "lucide-react";\nimport { extractReceiptText, redactSensitiveText } from "../receipts/ocr";
+import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, CheckCircle2, CircleDollarSign, UserPlus, Copy, Sparkles, FileUp, ShieldCheck } from "lucide-react";
+import { extractReceiptText, redactSensitiveText } from "../receipts/ocr";
 import { supabase } from "../../lib/supabase";
 
 type Trip = { id: string; name: string; destination: string; start_date: string; end_date: string; currency: string; status: string };
@@ -18,7 +19,15 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense|null>(null);
-  const [showInvite, setShowInvite] = useState(false);\n  const [showSmartAdd, setShowSmartAdd] = useState(false);\n  const [receiptFile, setReceiptFile] = useState<File|null>(null);\n  const [ocrText, setOcrText] = useState("");\n  const [ocrProgress, setOcrProgress] = useState(0);\n  const [ocrBusy, setOcrBusy] = useState(false);\n  const [aiBusy, setAiBusy] = useState(false);\n  const [aiConsent, setAiConsent] = useState(false);\n  const [smartError, setSmartError] = useState("");
+  const [showInvite, setShowInvite] = useState(false);
+  const [showSmartAdd, setShowSmartAdd] = useState(false);
+  const [receiptFile, setReceiptFile] = useState<File|null>(null);
+  const [ocrText, setOcrText] = useState("");
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiConsent, setAiConsent] = useState(false);
+  const [smartError, setSmartError] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
   const [busy, setBusy] = useState(false);
