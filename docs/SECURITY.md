@@ -8,3 +8,7 @@
 - AI and OCR output must remain untrusted draft data until a user reviews and confirms it.
 - Do not log access tokens, passwords, receipt contents, or provider secrets.
 - Before production, run authorization tests for every role and review all RLS policies.
+
+- Receipt files are stored in a private Supabase Storage bucket; the UI opens them with short-lived signed URLs.
+- Gemini extraction is rate-limited, requires an explicit cloud-processing consent flag, redacts common sensitive identifiers, and returns an editable draft only.
+- Never treat OCR or AI output as trusted financial data. The server validates amounts, participants, and split reconciliation before writing the ledger.
