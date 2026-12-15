@@ -73,8 +73,9 @@ begin
   )
   select new.id,m.user_id,new.trip_id,new.event_type,v_title,v_message,new.entity_type,new.entity_id
   from public.trip_members m
-  where m.trip_id=new.trip_id and m.status='active'
-    and (new.actor_id is null or m.user_id<>new.actor_id)
+  where m.trip_id=new.trip_id
+    and ((m.status='active' and (new.actor_id is null or m.user_id<>new.actor_id))
+      or (new.event_type in ('member.request_rejected','member.removed') and m.user_id=new.entity_id))
   on conflict(activity_event_id,user_id) do nothing;
   return new;
 end;
