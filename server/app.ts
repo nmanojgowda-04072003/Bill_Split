@@ -306,7 +306,7 @@ app.get("/api/trips/:tripId/settlement-suggestions", requireUser, async (req, re
       userId: item.user_id,
       netMinor: Number(item.net_minor)
     }));
-    const adjusted = new Map(balances.map((item: {userId:string;netMinor:number}) => [item.userId,item.netMinor]));
+    const adjusted = new Map<string, number>(balances.map((item: {userId:string;netMinor:number}) => [item.userId,item.netMinor] as const));
     for (const item of pending ?? []) {
       adjusted.set(item.payer_id, (adjusted.get(item.payer_id) ?? 0) + Number(item.amount_minor));
       adjusted.set(item.recipient_id, (adjusted.get(item.recipient_id) ?? 0) - Number(item.amount_minor));
