@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, CheckCircle2, CircleDollarSign, UserPlus, Copy, Sparkles, FileUp, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, CheckCircle2, CircleDollarSign, UserPlus, Copy, Sparkles, FileUp, ShieldCheck, FileDown, FileSpreadsheet } from "lucide-react";
 import { extractReceiptText, redactSensitiveText } from "../receipts/ocr";
+import { exportTripPdf, exportTripExcel } from "../reports/export";
 import { supabase } from "../../lib/supabase";
 
 type Trip = { id: string; name: string; destination: string; start_date: string; end_date: string; currency: string; status: string };
@@ -31,6 +32,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
@@ -44,7 +46,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     setLoading(true);
     const [memberResult, expenseResult, balanceResult, settlementResult] = await Promise.all([
       supabase.from("trip_members").select("user_id,role,profiles(full_name,email)").eq("trip_id", trip.id).eq("status", "active"),
-      supabase.from("expenses").select("id,title,category,amount_minor,expense_date,paid_by,created_by,status,profiles!expenses_paid_by_fkey(full_name)").eq("trip_id", trip.id).eq("status", "confirmed").order("expense_date", {ascending:false}).limit(50),
+      supabase.from("expenses").select("id,title,category,amount_minor,expense_date,paid_by,created_by,status,profiles!expenses_paid_by_fkey(full_name)").eq("trip_id", trip.id).eq("status", "confirmed").order("expense_date", {ascending:false}).limit(500),
       supabase.rpc("get_trip_net_balances", {p_trip_id:trip.id}),
       supabase.from("settlements").select("id,payer_id,recipient_id,amount_minor,recorded_at").eq("trip_id",trip.id).eq("status","pending").order("recorded_at",{ascending:false})
     ]);
@@ -140,6 +142,17 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   }
 
   const nameOf = (id:string) => members.find(m=>m.user_id===id)?.profiles?.full_name || members.find(m=>m.user_id===id)?.profiles?.email || "Trip member";
+  async function exportReport(format:"pdf"|"xlsx") {
+    setExportBusy(true);
+    try {
+      const args={trip,expenses,balances,members};
+      if(format==="pdf") await exportTripPdf(args);
+      else await exportTripExcel(args);
+    } catch {
+      setNotice("The report could not be generated. Please try again.");
+    } finally {setExportBusy(false);}
+  }
+
   async function runLocalOcr() {
     if(!receiptFile)return;
     setOcrBusy(true);setSmartError("");setOcrText("");setOcrProgress(0);
@@ -227,7 +240,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
 
   return <div className="workspace-page">
     <button className="back-link" onClick={onBack}><ArrowLeft size={16}/> All trips</button>
-    <div className="trip-hero"><div><span className="eyebrow">TRIP WORKSPACE</span><h1>{trip.name}</h1><p><MapPin size={14}/> {trip.destination} <span>·</span> <CalendarDays size={14}/> {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</p></div><div className="trip-actions"><button className="secondary-action" onClick={()=>{setShowSmartAdd(true);setReceiptFile(null);setOcrText("");setSmartError("");setAiConsent(false);}}><Sparkles size={16}/> Smart Add</button><button className="secondary-action" onClick={()=>{setShowInvite(true);setInviteUrl("");}}><UserPlus size={16}/> Invite</button><button className="primary" onClick={()=>{setEditingExpense(null);setTitle("");setAmount("");setParticipants(members.map(m=>m.user_id));setPaidBy(userId);setShowForm(true);}}><Plus size={16}/> Add expense</button></div></div>
+    <div className="trip-hero"><div><span className="eyebrow">TRIP WORKSPACE</span><h1>{trip.name}</h1><p><MapPin size={14}/> {trip.destination} <span>·</span> <CalendarDays size={14}/> {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</p></div><div className="trip-actions"><button className="secondary-action" disabled={exportBusy||loading} onClick={()=>void exportReport("pdf")}><FileDown size={16}/> PDF</button><button className="secondary-action" disabled={exportBusy||loading} onClick={()=>void exportReport("xlsx")}><FileSpreadsheet size={16}/> Excel</button><button className="secondary-action" onClick={()=>{setShowSmartAdd(true);setReceiptFile(null);setOcrText("");setSmartError("");setAiConsent(false);}}><Sparkles size={16}/> Smart Add</button><button className="secondary-action" onClick={()=>{setShowInvite(true);setInviteUrl("");}}><UserPlus size={16}/> Invite</button><button className="primary" onClick={()=>{setEditingExpense(null);setTitle("");setAmount("");setParticipants(members.map(m=>m.user_id));setPaidBy(userId);setShowForm(true);}}><Plus size={16}/> Add expense</button></div></div>
     {notice && <div className="notice">{notice}<button onClick={()=>setNotice("")}><X size={15}/></button></div>}
     <div className="workspace-stats"><article><small>Total expenses</small><strong>{currency(total,trip.currency)}</strong><span>{expenses.length} confirmed records</span></article><article><small>People</small><strong>{members.length}</strong><span>Active trip members</span></article><article><small>My net balance</small><strong className={(balances.find(b=>b.user_id===userId)?.net_minor ?? 0)>=0?"positive":"negative"}>{currency(Number(balances.find(b=>b.user_id===userId)?.net_minor ?? 0),trip.currency)}</strong><span>{(balances.find(b=>b.user_id===userId)?.net_minor ?? 0)>=0?"You are owed":"You owe the group"}</span></article></div>
     <div className="workspace-columns"><section className="panel expense-panel"><div className="panel-head"><div><h2>Expense activity</h2><p>Confirmed expenses for this trip.</p></div><Receipt size={19}/></div>{loading?<div className="empty">Loading trip activity…</div>:expenses.length===0?<div className="empty"><div className="empty-icon"><Receipt/></div><h3>No expenses yet</h3><p>Add the first shared expense to start tracking the trip.</p><button className="primary" onClick={()=>setShowForm(true)}><Plus size={15}/> Add an expense</button></div>:<div className="expense-list">{expenses.map(exp=><article className="expense-row" key={exp.id}><div className="expense-category"><CircleDollarSign size={18}/></div><div className="expense-detail"><b>{exp.title}</b><small>{exp.category} · Paid by {nameOf(exp.paid_by)} · {new Date(exp.expense_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}</small></div><strong>{currency(Number(exp.amount_minor),trip.currency)}</strong><span className="confirmed"><CheckCircle2 size={13}/> Confirmed</span><div className="expense-actions">{exp.created_by===userId&&<button onClick={()=>void openEdit(exp)}>Edit</button>}{members.find(m=>m.user_id===userId)?.role!=="member"&&<button onClick={()=>void reverseExpense(exp)}>Reverse</button>}</div></article>)}</div>}</section>
