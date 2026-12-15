@@ -100,7 +100,7 @@ end;
 $$;
 
 revoke all on function public.create_expense_with_splits(uuid,text,bigint,timestamptz,uuid,uuid,text,text,public.split_method,jsonb,uuid,text) from public;
-grant execute on function public.create_expense_with_splits(uuid,text,bigint,timestamptz,uuid,uuid,text,text,public.split_method,jsonb,uuid) to authenticated;
+grant execute on function public.create_expense_with_splits(uuid,text,bigint,timestamptz,uuid,uuid,text,text,public.split_method,jsonb,uuid,text) to authenticated;
 
 create or replace function public.get_trip_net_balances(p_trip_id uuid)
 returns table(user_id uuid, net_minor numeric)
