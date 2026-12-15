@@ -459,3 +459,20 @@ small{font-size:12px}
 .link-button{padding:0;border:0;background:none;color:var(--accent);font-size:inherit;font-weight:700;text-decoration:underline}
 .form-hint{margin-top:-6px;color:var(--muted);font-size:13px}
 @media(max-width:760px){.trip-banner{height:110px;margin-bottom:12px}.cover-preview{height:90px}}
+
+/* ---------- Trip hero and quick actions ---------- */
+.trip-hero{padding:22px 24px;border-radius:16px;color:#fff;background-image:linear-gradient(135deg,rgba(255,255,255,.14),rgba(0,0,0,.28))}
+.trip-hero h1{margin:0 0 8px;font-size:30px}
+.trip-hero p,.trip-hero p svg{color:rgba(255,255,255,.88)}
+.trip-hero .pill{background:rgba(255,255,255,.2);color:#fff}
+.trip-hero .secondary-action{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff}
+.trip-hero .secondary-action:hover{background:rgba(255,255,255,.26)}
+.trip-hero .primary{background:#fff;color:#241d52}
+.trip-hero .primary:hover:not(:disabled){background:#efeefc}
+.quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.quick-actions button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:13px;font-weight:600}
+.quick-actions button:hover:not(:disabled){border-color:var(--accent)}
+.quick-actions i{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:var(--accent-soft);color:var(--accent)}
+.quick-actions svg{width:19px;height:19px}
+.trip-card .trip-cover{height:110px;background-image:linear-gradient(135deg,rgba(255,255,255,.14),rgba(0,0,0,.28))}
+@media(max-width:760px){.trip-hero{padding:18px 16px}.trip-hero h1{font-size:24px}.quick-actions{gap:8px}.quick-actions button{padding:12px 4px;font-size:12px}}
