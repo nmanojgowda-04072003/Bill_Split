@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, CheckCircle2, CircleDollarSign, UserPlus, Copy } from "lucide-react";
+import { ArrowLeft, Plus, Receipt, Users, Wallet, CalendarDays, MapPin, X, CheckCircle2, CircleDollarSign, UserPlus, Copy, Sparkles, FileUp, ShieldCheck } from "lucide-react";\nimport { extractReceiptText, redactSensitiveText } from "../receipts/ocr";
 import { supabase } from "../../lib/supabase";
 
 type Trip = { id: string; name: string; destination: string; start_date: string; end_date: string; currency: string; status: string };
@@ -18,7 +18,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense|null>(null);
-  const [showInvite, setShowInvite] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);\n  const [showSmartAdd, setShowSmartAdd] = useState(false);\n  const [receiptFile, setReceiptFile] = useState<File|null>(null);\n  const [ocrText, setOcrText] = useState("");\n  const [ocrProgress, setOcrProgress] = useState(0);\n  const [ocrBusy, setOcrBusy] = useState(false);\n  const [aiBusy, setAiBusy] = useState(false);\n  const [aiConsent, setAiConsent] = useState(false);\n  const [smartError, setSmartError] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -131,6 +131,48 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   }
 
   const nameOf = (id:string) => members.find(m=>m.user_id===id)?.profiles?.full_name || members.find(m=>m.user_id===id)?.profiles?.email || "Trip member";
+  async function runLocalOcr() {
+    if(!receiptFile)return;
+    setOcrBusy(true);setSmartError("");setOcrText("");setOcrProgress(0);
+    try {
+      const text=await extractReceiptText(receiptFile,setOcrProgress);
+      const redacted=redactSensitiveText(text);
+      if(redacted.length<10)throw new Error("Very little text was recognized. You can enter the expense manually.");
+      setOcrText(redacted);
+    } catch(error) {
+      setSmartError(error instanceof Error?error.message:"Receipt could not be read.");
+    } finally {setOcrBusy(false);}
+  }
+
+  async function runAiExtraction() {
+    if(!supabase||!ocrText)return;
+    if(!aiConsent){setSmartError("Confirm cloud AI processing to continue.");return;}
+    setAiBusy(true);setSmartError("");
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session){setAiBusy(false);setSmartError("Your session expired. Please sign in again.");return;}
+    const {error:consentError}=await supabase.from("profiles").update({cloud_ai_consent:true}).eq("id",userId);
+    if(consentError){setAiBusy(false);setSmartError("Could not save your AI privacy consent. Please try again.");return;}
+    const response=await fetch("/api/ai/parse-expense",{
+      method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},
+      body:JSON.stringify({text:ocrText,cloudProcessingConfirmed:true})
+    });
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok){setSmartError(body.message||"AI extraction is unavailable. Use manual entry.");setAiBusy(false);return;}
+    const draft=body.data;
+    if(draft.intent!=="expense"){setSmartError("This looks like a repayment or unclear transaction, not a new expense. Please use the correct workflow.");setAiBusy(false);return;}
+    if(draft.title)setTitle(draft.title);
+    if(typeof draft.amount_minor==="number")setAmount((draft.amount_minor/100).toFixed(2));
+    if(draft.category)setCategory(draft.category);
+    if(draft.expense_date)setDate(draft.expense_date);
+    setPaidBy(userId);
+    setParticipants(members.map(m=>m.user_id));
+    setEditingExpense(null);
+    setShowSmartAdd(false);
+    setShowForm(true);
+    setNotice("AI prepared a draft. Review every field and participant before saving.");
+    setAiBusy(false);
+  }
+
   async function createInvite(e:FormEvent) {
     e.preventDefault();
     if(!supabase)return;
@@ -176,12 +218,13 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
 
   return <div className="workspace-page">
     <button className="back-link" onClick={onBack}><ArrowLeft size={16}/> All trips</button>
-    <div className="trip-hero"><div><span className="eyebrow">TRIP WORKSPACE</span><h1>{trip.name}</h1><p><MapPin size={14}/> {trip.destination} <span>·</span> <CalendarDays size={14}/> {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</p></div><div className="trip-actions"><button className="secondary-action" onClick={()=>{setShowInvite(true);setInviteUrl("");}}><UserPlus size={16}/> Invite</button><button className="primary" onClick={()=>{setEditingExpense(null);setTitle("");setAmount("");setParticipants(members.map(m=>m.user_id));setPaidBy(userId);setShowForm(true);}}><Plus size={16}/> Add expense</button></div></div>
+    <div className="trip-hero"><div><span className="eyebrow">TRIP WORKSPACE</span><h1>{trip.name}</h1><p><MapPin size={14}/> {trip.destination} <span>·</span> <CalendarDays size={14}/> {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</p></div><div className="trip-actions"><button className="secondary-action" onClick={()=>{setShowSmartAdd(true);setReceiptFile(null);setOcrText("");setSmartError("");setAiConsent(false);}}><Sparkles size={16}/> Smart Add</button><button className="secondary-action" onClick={()=>{setShowInvite(true);setInviteUrl("");}}><UserPlus size={16}/> Invite</button><button className="primary" onClick={()=>{setEditingExpense(null);setTitle("");setAmount("");setParticipants(members.map(m=>m.user_id));setPaidBy(userId);setShowForm(true);}}><Plus size={16}/> Add expense</button></div></div>
     {notice && <div className="notice">{notice}<button onClick={()=>setNotice("")}><X size={15}/></button></div>}
     <div className="workspace-stats"><article><small>Total expenses</small><strong>{currency(total,trip.currency)}</strong><span>{expenses.length} confirmed records</span></article><article><small>People</small><strong>{members.length}</strong><span>Active trip members</span></article><article><small>My net balance</small><strong className={(balances.find(b=>b.user_id===userId)?.net_minor ?? 0)>=0?"positive":"negative"}>{currency(Number(balances.find(b=>b.user_id===userId)?.net_minor ?? 0),trip.currency)}</strong><span>{(balances.find(b=>b.user_id===userId)?.net_minor ?? 0)>=0?"You are owed":"You owe the group"}</span></article></div>
     <div className="workspace-columns"><section className="panel expense-panel"><div className="panel-head"><div><h2>Expense activity</h2><p>Confirmed expenses for this trip.</p></div><Receipt size={19}/></div>{loading?<div className="empty">Loading trip activity…</div>:expenses.length===0?<div className="empty"><div className="empty-icon"><Receipt/></div><h3>No expenses yet</h3><p>Add the first shared expense to start tracking the trip.</p><button className="primary" onClick={()=>setShowForm(true)}><Plus size={15}/> Add an expense</button></div>:<div className="expense-list">{expenses.map(exp=><article className="expense-row" key={exp.id}><div className="expense-category"><CircleDollarSign size={18}/></div><div className="expense-detail"><b>{exp.title}</b><small>{exp.category} · Paid by {nameOf(exp.paid_by)} · {new Date(exp.expense_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}</small></div><strong>{currency(Number(exp.amount_minor),trip.currency)}</strong><span className="confirmed"><CheckCircle2 size={13}/> Confirmed</span><div className="expense-actions">{exp.created_by===userId&&<button onClick={()=>void openEdit(exp)}>Edit</button>}{members.find(m=>m.user_id===userId)?.role!=="member"&&<button onClick={()=>void reverseExpense(exp)}>Reverse</button>}</div></article>)}</div>}</section>
       <aside className="member-panel"><div className="settlement-plan"><div className="plan-heading"><Wallet size={17}/><b>Suggested settlements</b></div>{suggestions.length===0?<p>Everyone is currently balanced. No transfers are suggested.</p>:suggestions.map((item,index)=><div className="suggestion-row" key={index}><div><b>{nameOf(item.fromUserId)}</b><small>pays</small><b>{nameOf(item.toUserId)}</b></div><strong>{currency(item.amountMinor,trip.currency)}</strong>{item.fromUserId===userId&&<button className="mini-action" onClick={()=>void recordSuggestedPayment(item)}>I paid</button>}</div>)}<small className="plan-note">Suggestions are calculated from confirmed expenses and confirmed repayments. No payment is initiated automatically.</small></div>{pendingPayments.filter(p=>p.recipient_id===userId).length>0&&<div className="pending-payments"><b>Payments awaiting your confirmation</b>{pendingPayments.filter(p=>p.recipient_id===userId).map(p=><div className="pending-row" key={p.id}><span>{nameOf(p.payer_id)} says they paid <strong>{currency(Number(p.amount_minor),trip.currency)}</strong></span><div><button onClick={()=>void respondToPayment(p.id,true)}>Confirm</button><button onClick={()=>void respondToPayment(p.id,false)}>Reject</button></div></div>)}</div>}<div className="panel-head"><div><h2>Trip members</h2><p>People sharing this trip.</p></div><Users size={19}/></div><div className="member-list">{members.map(m=><div className="member-row" key={m.user_id}><div className="avatar">{(m.profiles?.full_name || m.profiles?.email || "?").slice(0,1).toUpperCase()}</div><div><b>{m.profiles?.full_name || m.profiles?.email || "Trip member"}</b><small>{m.role}</small></div><span className="member-balance">{currency(Number(balances.find(b=>b.user_id===m.user_id)?.net_minor ?? 0),trip.currency)}</span></div>)}</div></aside>
     </div>
+    {showSmartAdd&&<div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowSmartAdd(false)}}><section className="modal smart-modal"><header><div><small>AI-ASSISTED EXPENSE CAPTURE</small><h2>Smart Add</h2><p>Read your receipt locally first. Cloud AI is optional and requires your approval.</p></div><button className="icon" onClick={()=>setShowSmartAdd(false)}><X/></button></header><label className="upload-drop"><FileUp size={24}/><b>{receiptFile?receiptFile.name:"Choose a receipt or payment screenshot"}</b><small>Image or PDF · Maximum 10 MB · English OCR</small><input type="file" accept="image/*,application/pdf" onChange={e=>{setReceiptFile(e.target.files?.[0]??null);setOcrText("");setSmartError("");}}/></label>{ocrBusy&&<div className="ocr-progress"><span>Reading locally… {ocrProgress}%</span><div><i style={{width:`${ocrProgress}%`}}/></div></div>}{!ocrText?<button className="primary full" disabled={!receiptFile||ocrBusy} onClick={()=>void runLocalOcr()}>{ocrBusy?"Reading receipt…":"Extract text on this device"}</button>:<><label>Recognized text <textarea rows={6} value={ocrText} onChange={e=>setOcrText(e.target.value)} /></label><div className="ai-consent"><label><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/><span>I agree to send this redacted receipt text to Google Gemini for extraction. I understand this is optional.</span></label><small><ShieldCheck size={13}/> Sensitive phone numbers, emails and account-like numbers are redacted before AI processing.</small></div><button className="primary full" disabled={!aiConsent||aiBusy} onClick={()=>void runAiExtraction()}><Sparkles size={15}/>{aiBusy?"Preparing draft…":"Prepare expense draft with AI"}</button></>}{smartError&&<div className="notice">{smartError}</div>}<button className="text-button" onClick={()=>{setShowSmartAdd(false);setShowForm(true);setEditingExpense(null);}}>Enter expense manually instead <ArrowLeft size={14}/></button></section></div>}
     {showInvite&&<div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowInvite(false)}}><section className="modal invite-modal"><header><div><small>GROW THE TRAVEL CREW</small><h2>Invite someone</h2><p>We'll create a secure, single-use link for this email address.</p></div><button className="icon" onClick={()=>setShowInvite(false)}><X/></button></header>{!inviteUrl?<form onSubmit={createInvite}><label>Email address<input required type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="friend@example.com"/></label><button className="primary full" disabled={busy}>{busy?"Creating invite…":"Create invitation link"} <ArrowLeft size={15}/></button></form>:<div className="invite-success"><CheckCircle2/><b>Invitation link created</b><p>Share this link with {inviteEmail}. It expires in 7 days and can only be accepted by the invited email address.</p><div className="invite-link">{inviteUrl}</div><button className="primary full" onClick={()=>navigator.clipboard.writeText(inviteUrl)}><Copy size={15}/> Copy invitation link</button><button className="text-button" onClick={()=>{setInviteUrl("");setInviteEmail("");}}>Invite another person</button></div>}</section></div>}
     {showForm&&<div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal expense-modal"><header><div><small>RECORD A SHARED COST</small><h2>{editingExpense?"Edit expense":"Add an expense"}</h2><p>Choose who paid and who participated. Shares are calculated in paise.</p></div><button className="icon" onClick={()=>setShowForm(false)}><X/></button></header><form onSubmit={addExpense}>
       <label>What was it for?<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Dinner, petrol, hotel"/></label>
