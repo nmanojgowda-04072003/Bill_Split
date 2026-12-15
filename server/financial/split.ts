@@ -33,14 +33,20 @@ function allocateByWeights(totalMinor: number, inputs: SplitInput[], weights: bi
   if (totalWeight <= 0n) throw new Error("Split weights must add up to a positive value.");
   const total = BigInt(totalMinor);
   const rows = inputs.map((input, index) => {
-    const numerator = total * weights[index];
+    const weight = weights[index];
+    if (weight === undefined || weight < 0n) throw new Error("Invalid split weight.");
+    const numerator = total * weight;
     return { input, index, amount: numerator / totalWeight, remainder: numerator % totalWeight };
   });
   let remaining = total - rows.reduce((sum, row) => sum + row.amount, 0n);
   const order = [...rows].sort((a, b) =>
     a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1
   );
-  for (let i = 0; remaining > 0n; i++, remaining--) order[i].amount += 1n;
+  for (let i = 0; remaining > 0n; i++, remaining--) {
+    const row = order[i];
+    if (!row) throw new Error("Split remainder allocation failed.");
+    row.amount += 1n;
+  }
   const result = rows.map(row => {
     const shareMinor = Number(row.amount);
     if (!Number.isSafeInteger(shareMinor)) throw new Error("Allocated share exceeds the supported safe integer range.");
