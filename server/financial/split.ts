@@ -63,8 +63,10 @@ export function calculateSplit(totalMinor: number, method: SplitMethod, inputs: 
   if (method === "equal") return allocateByWeights(totalMinor, inputs, inputs.map(() => 1n));
   if (method === "exact") {
     const result: CalculatedSplit[] = inputs.map(input => {
-      const shareMinor = input.shareMinor;
-      if (shareMinor === undefined || !Number.isSafeInteger(shareMinor) || shareMinor < 0) {
+      // Convert once to a number so TypeScript and the runtime both reject
+      // missing, non-numeric, fractional, negative, and unsafe values.
+      const shareMinor: number = Number(input.shareMinor);
+      if (input.shareMinor === undefined || !Number.isSafeInteger(shareMinor) || shareMinor < 0) {
         throw new Error("Every exact split must contain a non-negative integer paise amount.");
       }
       return { userId: input.userId, shareMinor };
