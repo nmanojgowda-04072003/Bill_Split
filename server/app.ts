@@ -116,6 +116,41 @@ app.get("/api/trips/:tripId/balances", requireUser, async (req, res) => {
 
 
 
+
+app.patch("/api/expenses/:expenseId", requireUser, async (req, res) => {
+  const expenseId = z.uuid().safeParse(req.params.expenseId);
+  const body = z.object({
+    title: z.string().trim().min(1).max(120),
+    amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    expenseDate: z.iso.datetime(),
+    paidBy: z.uuid(),
+    category: z.string().trim().max(40).default("other"),
+    description: z.string().max(500).optional().nullable(),
+    splitMethod: z.enum(["equal","custom"]).default("equal"),
+    splits: z.array(z.object({userId:z.uuid(),shareMinor:z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)})).min(1).max(100)
+  }).safeParse(req.body);
+  if(!expenseId.success||!body.success)return res.status(400).json({error:"VALIDATION_ERROR",message:"Invalid expense update."});
+  if(body.data.splits.reduce((sum,item)=>sum+item.shareMinor,0)!==body.data.amountMinor)return res.status(400).json({error:"SPLIT_MISMATCH",message:"Participant shares must add up to the expense total."});
+  if(new Set(body.data.splits.map(item=>item.userId)).size!==body.data.splits.length)return res.status(400).json({error:"DUPLICATE_PARTICIPANT",message:"Each participant can appear only once."});
+  const {data,error}=await res.locals.supabase.rpc("edit_trip_expense",{
+    p_expense_id:expenseId.data,p_title:body.data.title,p_amount_minor:body.data.amountMinor,
+    p_expense_date:body.data.expenseDate,p_paid_by:body.data.paidBy,p_category:body.data.category,
+    p_description:body.data.description??null,p_split_method:body.data.splitMethod,
+    p_splits:body.data.splits.map(item=>({user_id:item.userId,share_minor:item.shareMinor}))
+  });
+  if(error)return res.status(error.code==="42501"?403:400).json({error:"EXPENSE_UPDATE_FAILED",message:error.message});
+  return res.status(200).json({data});
+});
+
+app.post("/api/expenses/:expenseId/reverse", requireUser, async (req, res) => {
+  const expenseId=z.uuid().safeParse(req.params.expenseId);
+  const body=z.object({reason:z.string().trim().min(3).max(300)}).safeParse(req.body);
+  if(!expenseId.success||!body.success)return res.status(400).json({error:"VALIDATION_ERROR",message:"Provide a valid expense and reversal reason."});
+  const {data,error}=await res.locals.supabase.rpc("reverse_trip_expense",{p_expense_id:expenseId.data,p_reason:body.data.reason});
+  if(error)return res.status(error.code==="42501"?403:400).json({error:"EXPENSE_REVERSAL_FAILED",message:error.message});
+  return res.status(200).json({data});
+});
+
 app.post("/api/trips/:tripId/settlements", requireUser, async (req, res) => {
   const tripId = z.uuid().safeParse(req.params.tripId);
   const body = z.object({
