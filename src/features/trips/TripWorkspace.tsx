@@ -122,26 +122,58 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   async function addExpense(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
-    if (split.reduce((sum, s) => sum + s.shareMinor, 0) !== Math.round(Number(amount) * 100)) {
-      setNotice("The participant shares do not reconcile. Check the amount and participants."); return;
+    const totalMinor = Math.round(Number(amount) * 100);
+    if (split.reduce((sum, item) => sum + item.shareMinor, 0) !== totalMinor) {
+      setNotice("The participant shares do not reconcile. Check the amount and participants.");
+      return;
     }
     setBusy(true); setNotice("");
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { setBusy(false); setNotice("Your session expired. Please sign in again."); return; }
-    const response = await fetch(`/api/trips/${trip.id}/expenses`, {
-      method:"POST",
-      headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},
-      body:JSON.stringify({
-        title, amountMinor:Math.round(Number(amount)*100),
-        expenseDate:new Date(`${date}T12:00:00`).toISOString(),
-        paidBy, category, splitMethod:"equal", splits:split,
-        idempotencyKey:crypto.randomUUID()
+
+    let receiptPath: string | null = null;
+    if (!editingExpense && receiptFile) {
+      const extension = receiptFile.name.split(".").pop()?.toLowerCase() || "bin";
+      receiptPath = trip.id + "/" + userId + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await supabase.storage.from("trip-receipts").upload(receiptPath, receiptFile, {
+        contentType: receiptFile.type,
+        upsert: false
+      });
+      if (uploadError) {
+        setBusy(false);
+        setNotice("Receipt upload failed. The expense was not saved. You can retry or continue without the receipt.");
+        return;
+      }
+    }
+
+    const endpoint = editingExpense ? "/api/expenses/" + editingExpense.id : "/api/trips/" + trip.id + "/expenses";
+    const response = await fetch(endpoint, {
+      method: editingExpense ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({
+        title,
+        amountMinor: totalMinor,
+        expenseDate: new Date(date + "T12:00:00").toISOString(),
+        paidBy,
+        category,
+        splitMethod: "equal",
+        splits: split,
+        idempotencyKey: crypto.randomUUID(),
+        receiptPath
       })
-    });
+    }).catch(() => null);
+
+    if (!response) {
+      setBusy(false);
+      setNotice("The server could not be reached. Check your connection before retrying.");
+      return;
+    }
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) setNotice(result.message || "Expense could not be saved. Your data has not been confirmed.");
-    else {
-      setShowForm(false); setTitle(""); setAmount("");
+    if (!response.ok) {
+      if (receiptPath) await supabase.storage.from("trip-receipts").remove([receiptPath]);
+      setNotice(result.message || "Expense could not be saved. Your data has not been confirmed.");
+    } else {
+      setShowForm(false); setEditingExpense(null); setTitle(""); setAmount(""); setReceiptFile(null);
       await refresh();
     }
     setBusy(false);
