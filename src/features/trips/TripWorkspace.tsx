@@ -460,7 +460,7 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
     setBusy(true);
     const response=await fetch(`/api/trips/${trip.id}/join-link`,{method,headers:{Authorization:`Bearer ${session.access_token}`}});
     const body=await response.json().catch(()=>({}));
-    if(!response.ok)setNotice(body.message||"Join link could not be updated.");
+    if(!response.ok)setNotice(body.message||(response.status===429?"Too many tries. Wait a minute, then try again.":`Join link could not be updated (server error ${response.status}). Check that the server is running.`));
     else if(method==="POST")setJoinUrl(body.data.joinUrl);
     else setJoinUrl("");
     setBusy(false);

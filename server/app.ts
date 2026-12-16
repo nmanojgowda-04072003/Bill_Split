@@ -5,12 +5,21 @@ import cors from "cors";
 import rateLimit from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { suggestSettlements } from "./financial/settlement";
-import { calculateSplit, type SplitMethod } from "./financial/split";
-import { localAssistantAnswer } from "./assistant";
+import { suggestSettlements } from "./financial/settlement.js";
+import { calculateSplit, type SplitMethod } from "./financial/split.js";
+import { localAssistantAnswer } from "./assistant.js";
 
 export const app = express();
 app.disable("x-powered-by");
+// Print every failed request (no tokens or bodies), so "it doesn't work" has a visible reason in the terminal / Vercel logs.
+app.use((req, res, next) => {
+  const send = res.json.bind(res);
+  res.json = (body: any) => {
+    if (res.statusCode >= 400) console.error(`[api] ${req.method} ${req.path} -> ${res.statusCode} ${body?.error ?? ""} ${body?.message ?? ""}`);
+    return send(body);
+  };
+  next();
+});
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") ?? false, credentials: true }));
 app.use("/api/ai/read-receipt", express.json({ limit: "4mb" }));
@@ -576,6 +585,7 @@ app.get("/api/trips/:tripId/settlement-suggestions", requireUser, async (req, re
 
 app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND", message: "The requested API route does not exist." }));
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error("[api] unexpected error:", error instanceof Error ? error.stack : error);
   const message = error instanceof Error ? error.message : "Unexpected server error";
   res.status(500).json({ error: "INTERNAL_ERROR", message: process.env.NODE_ENV === "production" ? "An unexpected error occurred." : message });
 });

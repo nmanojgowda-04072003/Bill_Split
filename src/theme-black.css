@@ -444,3 +444,4 @@ img,svg,video,canvas{max-width:100%}
 .modal p,.modal b,.panel b,.invite-link{overflow-wrap:anywhere}
 @media(max-width:480px){.form-row{grid-template-columns:1fr!important}.quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .picker-sheet .secondary-action.full{display:flex;align-items:center;justify-content:center;flex:none}
+.sheet-install{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin-top:10px}
