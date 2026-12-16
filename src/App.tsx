@@ -9,6 +9,8 @@ import type {SuccessInfo} from "./components/Success";
 import ProfileModal from "./features/profile/ProfileModal";
 import type {Profile} from "./features/profile/ProfileModal";
 const TripWorkspace = lazy(()=>import("./features/trips/TripWorkspace"));
+// Fetch the trip screen while the app is idle, so opening a trip does not stall.
+setTimeout(()=>void import("./features/trips/TripWorkspace"),2500);
 const CategoryDonut = lazy(()=>import("./features/dashboard/CategoryDonut"));
 import type {FormEvent} from "react";
 import {ArrowLeft,ArrowRight,CalendarDays,Compass,Home,LogOut,Menu,Plane,Plus,ShieldCheck,X,Sun,Moon,Wallet,PieChart,Mail,Lock,Eye,EyeOff,Users,ScanText,BarChart3,User} from "lucide-react";

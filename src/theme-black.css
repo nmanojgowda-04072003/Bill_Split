@@ -451,3 +451,106 @@ img,svg,video,canvas{max-width:100%}
 .primary.danger-button{background:#d92d45!important;box-shadow:none}
 .primary.danger-button:disabled{opacity:.45}
 .join-requests{margin:0 0 16px}
+
+/* ---- Speed: blur over scrolling content and fixed backgrounds are repainted every frame ---- */
+*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body{background-attachment:scroll!important}
+:root:not([data-theme="light"]) .bottom-nav{background:#060609}
+[data-theme="light"] .bottom-nav{background:#fff}
+.topbar{background:var(--bg)!important}
+:root:not([data-theme="light"]) .trip-tabs,:root:not([data-theme="light"]) .tabs{background:#000}
+
+/* ---- Touch: instant response, no stuck hover states, no page scroll behind a popup ---- */
+button,summary,a,[role=button],label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body:has(.backdrop,.picker-backdrop,.sheet-backdrop,.success-backdrop){overflow:hidden}
+.modal,.picker-sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(hover:none){
+  .trip-card:hover,.panel:hover,.primary:hover,.quick-actions button:hover,.workspace-stats article:hover{transform:none!important}
+  button:not(:disabled):active,.trip-card:active{transform:scale(.97)!important;transition:transform .08s}
+}
+
+/* ---- Phones: every popup is a sheet that slides up from the bottom ---- */
+@keyframes sheetUp{from{transform:translate3d(0,100%,0)}to{transform:translate3d(0,0,0)}}
+@media(max-width:760px){
+  .backdrop{display:flex!important;align-items:flex-end!important;justify-content:center;padding:0!important}
+  .modal{width:100%!important;max-width:none;max-height:92dvh!important;margin:0;border-radius:24px 24px 0 0!important;border-bottom:0;padding:0 18px calc(22px + env(safe-area-inset-bottom))!important;animation:sheetUp .28s cubic-bezier(.22,1,.36,1)!important}
+  .modal::before{content:"";display:block;width:42px;height:5px;border-radius:5px;background:var(--border);margin:10px auto 4px}
+  .modal>header{position:sticky;top:0;z-index:5;background:inherit;margin:0 -18px 14px!important;padding:10px 18px 12px}
+  .modal>header .icon{flex:none;width:40px;height:40px}
+  .modal>header{background:var(--surface)}
+  .picker-backdrop{align-items:flex-end!important;padding:0!important}
+  .picker-sheet{width:100%!important;max-width:none!important;border-radius:24px 24px 0 0!important;animation:sheetUp .25s cubic-bezier(.22,1,.36,1)!important}
+  .trip-actions .more-menu[open] .more-list{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:none;z-index:70;border-radius:24px 24px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));box-shadow:0 0 0 100vmax rgba(0,0,0,.6);animation:sheetUp .25s cubic-bezier(.22,1,.36,1)}
+  .more-menu[open] .more-list button{min-height:50px}
+}
+
+/* Phones already have the back arrow in the top bar */
+@media(max-width:760px){.workspace-page .back-link{display:none}}
+
+/* ---- Richer look (static gradients and transform/opacity only, so it stays fast) ---- */
+.page-head h1{font-size:clamp(26px,6vw,36px);letter-spacing:-.03em}
+
+/* home: coloured summary tiles, total spend leads */
+.summary-grid article{position:relative;overflow:hidden;border-radius:22px!important}
+.summary-grid article::after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:var(--tint,#7c6bff);opacity:.14;pointer-events:none}
+.summary-grid article:nth-child(1){--tint:#8b6cff}
+.summary-grid article:nth-child(3){--tint:#22c38e}
+.summary-grid article:nth-child(2){--tint:#ff6f91;background:linear-gradient(135deg,#6a4cff 0%,#b34be6 55%,#ff6f91 100%)!important;border-color:transparent!important;color:#fff}
+.summary-grid article:nth-child(2) :is(small,strong,span){color:#fff!important}
+.summary-grid article:nth-child(2)::after{background:#fff}
+.summary-grid strong{font-size:28px}
+
+/* trip cards and hero */
+.cover-violet{--c1:#7b5cff;--c2:#c64fd9}.cover-teal{--c1:#0ea5a0;--c2:#3b82f6}.cover-amber{--c1:#f59e0b;--c2:#ef5a6f}.cover-rose{--c1:#e8467c;--c2:#8b5cf6}.cover-blue{--c1:#2f7df6;--c2:#22c1c3}.cover-green{--c1:#16a34a;--c2:#0ea5a0}
+:is(.trip-cover,.trip-hero)[class*="cover-"]{background-color:var(--c1);background-image:radial-gradient(circle at 85% 15%,rgba(255,255,255,.28) 0 12%,transparent 13%),radial-gradient(circle at 72% 110%,rgba(255,255,255,.16) 0 32%,transparent 33%),linear-gradient(135deg,var(--c1),var(--c2))}
+.trip-card{border-radius:22px!important;overflow:hidden}
+.trip-cover{height:124px;font-size:36px;text-shadow:0 4px 18px rgba(0,0,0,.25)}
+.trip-card-body b{font-size:17px}
+.trip-hero{border-radius:26px;padding:26px}
+
+/* trip screen: headline numbers */
+.workspace-stats article{border-radius:20px!important;border-top:3px solid var(--tint,#8b6cff)!important}
+.workspace-stats article:nth-child(2){--tint:#3ba7ff}
+.workspace-stats article:nth-child(3){--tint:#22c38e}
+.workspace-stats article:nth-child(3):has(strong.negative){--tint:#ff5d73}
+.workspace-stats article:nth-child(3):has(strong.positive){background:linear-gradient(160deg,rgba(34,195,142,.16),transparent 70%),var(--surface)!important}
+.workspace-stats article:nth-child(3):has(strong.negative){background:linear-gradient(160deg,rgba(255,93,115,.18),transparent 70%),var(--surface)!important}
+
+/* quick actions: one colour each */
+.quick-actions button{border-radius:20px!important;font-weight:700}
+.quick-actions button i{display:grid;place-items:center;width:46px;height:46px;border-radius:16px;color:#fff;background:linear-gradient(135deg,var(--q1,#7b5cff),var(--q2,#b15cff))}
+.quick-actions button:nth-child(2){--q1:#10b981;--q2:#22c1c3}
+.quick-actions button:nth-child(3){--q1:#f59e0b;--q2:#ff7a59}
+.quick-actions button:nth-child(4){--q1:#ec4899;--q2:#ff6f91}
+
+/* section tabs as pills */
+.trip-tabs{gap:8px;border:0!important;background:transparent!important;padding:4px 0}
+.trip-tabs button{flex:none;border:1px solid var(--border)!important;border-radius:999px!important;padding:9px 16px}
+.trip-tabs button.active{border-color:transparent!important;color:#fff!important;background:linear-gradient(135deg,#6a4cff,#b34be6)!important}
+.trip-tabs button::after{display:none}
+
+/* expenses */
+.expense-row{border-radius:18px;transition:background-color .15s}
+.expense-category{width:46px;height:46px;border-radius:15px;background:color-mix(in srgb,var(--cat,#8b6cff) 18%,transparent);color:var(--cat,#8b6cff)}
+.expense-category[data-cat="food"]{--cat:#ff8a4c}
+.expense-category:is([data-cat="transport"],[data-cat="travel"]){--cat:#3ba7ff}
+.expense-category:is([data-cat="stay"],[data-cat="accommodation"],[data-cat="hotel"]){--cat:#b56cff}
+.expense-category:is([data-cat="activities"],[data-cat="activity"],[data-cat="entertainment"]){--cat:#ff5fa2}
+.expense-category[data-cat="shopping"]{--cat:#22c38e}
+.expense-row>strong{font:800 17px Manrope,sans-serif;letter-spacing:-.01em}
+
+/* who owes what */
+.balance-row strong:is(.gets,.owes,.even){padding:5px 10px;border-radius:999px;font-size:13px}
+.balance-row strong.gets{background:rgba(34,195,142,.15)}
+.balance-row strong.owes{background:rgba(255,93,115,.15)}
+.balance-row strong.even{background:var(--surface-2)}
+
+/* the add button is the main action */
+.bottom-nav .bn-add{background:linear-gradient(135deg,#6a4cff,#ff6f91);color:#fff;box-shadow:0 10px 26px rgba(139,92,246,.55)}
+
+/* a short, one-time entrance */
+.summary-grid article,.trip-card,.workspace-stats article,.quick-actions button{animation:riseIn .35s var(--ease) backwards}
+:is(.summary-grid,.trip-grid,.workspace-stats,.quick-actions)>:nth-child(2){animation-delay:.05s}
+:is(.summary-grid,.trip-grid,.workspace-stats,.quick-actions)>:nth-child(3){animation-delay:.1s}
+:is(.trip-grid,.quick-actions)>:nth-child(4){animation-delay:.15s}
+@media(max-width:760px){.summary-grid strong{font-size:24px}.trip-hero{padding:20px 18px}.trip-cover{height:104px}.trip-tabs{overflow-x:auto;scrollbar-width:none}}
