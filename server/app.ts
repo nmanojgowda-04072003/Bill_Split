@@ -5,7 +5,7 @@ import cors from "cors";
 import rateLimit from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { suggestSettlements } from "./financial/settlement.js";
+import { holdPending, suggestSettlements } from "./financial/settlement.js";
 import { calculateSplit, type SplitMethod } from "./financial/split.js";
 import { localAssistantAnswer } from "./assistant.js";
 import { describeNotification } from "./notificationText.js";
@@ -576,12 +576,10 @@ app.get("/api/trips/:tripId/settlement-suggestions", requireUser, async (req, re
       userId: item.user_id,
       netMinor: Number(item.net_minor)
     }));
-    const adjusted = new Map<string, number>(balances.map((item: {userId:string;netMinor:number}) => [item.userId,item.netMinor] as const));
-    for (const item of pending ?? []) {
-      adjusted.set(item.payer_id, (adjusted.get(item.payer_id) ?? 0) + Number(item.amount_minor));
-      adjusted.set(item.recipient_id, (adjusted.get(item.recipient_id) ?? 0) - Number(item.amount_minor));
-    }
-    const transfers = suggestSettlements([...adjusted.entries()].map(([userId,netMinor])=>({userId,netMinor})));
+    const held = holdPending(balances, (pending ?? []).map((item: { payer_id: string; recipient_id: string; amount_minor: number | string }) => ({
+      fromUserId: item.payer_id, toUserId: item.recipient_id, amountMinor: Number(item.amount_minor)
+    })));
+    const transfers = suggestSettlements(held);
     return res.status(200).json({ data: transfers });
   } catch {
     return res.status(422).json({ error: "SETTLEMENT_RECONCILIATION_FAILED", message: "Balances could not be reconciled. No settlement was created." });
