@@ -117,17 +117,10 @@ input::placeholder,textarea::placeholder{color:#5d5d72}
 .feature-list>*:nth-child(2){animation-delay:.08s}.feature-list>*:nth-child(3){animation-delay:.16s}.feature-list>*:nth-child(4){animation-delay:.24s}
 
 /* ---------- AI assistant ---------- */
-.assistant-panel{max-width:860px;padding:30px;gap:22px}
-.assistant-intro{gap:18px}
-.assistant-intro h2{font-size:22px}
 .assistant-bot{position:relative;width:56px;height:56px;border-radius:18px;background:var(--grad);color:#fff;box-shadow:0 10px 30px rgba(111,92,255,.5)}
 .assistant-bot svg{width:26px;height:26px}
 .bot-pulse{position:absolute;inset:-5px;border-radius:22px;border:2px solid rgba(139,123,255,.6);animation:ping 2.2s ease-out infinite}
-.assistant-thread{min-height:260px;padding:6px 2px;gap:14px}
-.assistant-suggestions{gap:12px}
-.assistant-suggestions button{min-height:56px;padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--border);transition:transform .25s var(--ease),border-color .2s,background .2s;animation:riseIn .5s var(--ease) both}
 .assistant-suggestions button:nth-child(2){animation-delay:.06s}.assistant-suggestions button:nth-child(3){animation-delay:.12s}.assistant-suggestions button:nth-child(4){animation-delay:.18s}
-.assistant-suggestions button:hover:not(:disabled){transform:translateY(-3px);border-color:var(--accent);background:var(--accent-soft)}
 .bubble{padding:13px 18px;border-radius:18px;animation:bubbleIn .4s var(--ease) both}
 .bubble.user{background:var(--grad-primary);box-shadow:0 8px 24px rgba(111,92,255,.3)}
 :root:not([data-theme="light"]) .bubble.assistant{background:#14141b;border:1px solid var(--border)}
@@ -135,12 +128,6 @@ input::placeholder,textarea::placeholder{color:#5d5d72}
 .bubble.typing{display:flex;align-items:center;gap:5px;padding:16px 20px}
 .bubble.typing span{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:dots 1.2s ease-in-out infinite}
 .bubble.typing span:nth-child(2){animation-delay:.15s}.bubble.typing span:nth-child(3){animation-delay:.3s}
-.assistant-input{gap:10px;padding:8px;border:1px solid var(--border);border-radius:18px;background:var(--bg);transition:border-color .2s,box-shadow .2s}
-.assistant-input:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(139,123,255,.14)}
-.assistant-input input{border:0!important;background:transparent!important;box-shadow:none!important}
-.assistant-input .primary{width:48px;min-height:48px;border-radius:14px}
-.assistant-consent{padding:14px 16px;border-radius:14px;background:var(--bg);line-height:1.5}
-.assistant-note{display:flex;align-items:center;gap:6px;color:var(--muted)}
 
 /* ---------- Mobile ---------- */
 :root:not([data-theme="light"]) .bottom-nav{background:rgba(6,6,9,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--border);border-radius:24px 24px 0 0}
@@ -679,3 +666,79 @@ button:not(:disabled):active,.trip-card:active,.receipt-card:active{transform:sc
 .success-backdrop{pointer-events:none;background:rgba(0,0,0,.35)}
 .success-card{pointer-events:auto;animation:successPop .28s var(--ease)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.success-tick circle,.success-tick path{stroke-dashoffset:0}}
+
+/* ---------- assistant chat popup ---------- */
+.assistant-modal{width:min(100%,560px)!important;height:min(760px,88dvh);display:flex!important;flex-direction:column;overflow:hidden!important;padding:0!important}
+.assistant-modal>header{flex:none;margin:0!important;padding:16px 20px!important;border-bottom:1px solid var(--border);align-items:center;position:static}
+.assistant-modal>header h2{margin:0;font-size:19px}
+.chat{flex:1;min-height:0;display:flex;flex-direction:column}
+.chat-thread{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:18px 16px}
+.chat-thread>*{flex:none}
+.chat-welcome{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.chat-welcome h3{margin:0;font-size:22px}
+.chat-welcome p{margin:0;max-width:340px;color:var(--muted);line-height:1.6;font-size:14px}
+.chat-welcome small{color:var(--muted);font-size:12px}
+.chat-bot{display:grid;place-items:center;width:60px;height:60px;border-radius:20px;background:var(--grad);color:#fff}
+.chat-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0}
+.chat-chips button{padding:10px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;font-weight:600}
+.chat-chips button:hover:not(:disabled){border-color:var(--accent)}
+.chat-consent{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--border);font-size:13px;line-height:1.5}
+.chat-consent input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
+.chat .bubble{max-width:85%;padding:11px 15px;font-size:15px}
+.chat .bubble.user{align-self:flex-end}
+.chat .bubble.with-card{align-self:stretch;width:100%;max-width:100%;padding:16px;white-space:normal}
+.chat .bubble.typing{align-self:flex-start;padding:15px 18px}
+.chat .bubble.typing small{margin-left:8px;color:var(--muted)}
+.bubble-image{display:block;max-width:200px;max-height:200px;border-radius:12px;margin-bottom:8px;object-fit:cover}
+.chat-input{flex:none;display:flex;align-items:center;gap:8px;margin:0 12px;margin-bottom:calc(12px + env(safe-area-inset-bottom));padding:6px;border-radius:18px;border:1px solid var(--border);background:var(--bg)}
+.chat-input:focus-within{border-color:var(--accent)}
+.chat-input input{flex:1;min-width:0;height:42px;padding:0 6px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:16px}
+.chat-btn{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:13px;border:0;background:transparent;color:var(--muted)}
+.chat-btn.send{background:var(--grad-primary);color:#fff}
+.chat-btn:disabled{opacity:.4}
+.chat-source span{display:flex;align-items:center;gap:12px}
+@media(max-width:720px){.assistant-modal{height:90dvh}}
+
+/* expense card inside the chat */
+.expense-card{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.expense-card fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;min-width:0}
+.expense-card label{display:flex;flex-direction:column;gap:6px;margin:0;font-size:12px;font-weight:600;color:var(--muted);min-width:0}
+.expense-card input:not([type=checkbox]):not(.ds-required),.expense-card .ds-trigger{width:100%;min-width:0;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px}
+.expense-card .ec-amount input:not(.ds-required){font-size:26px;font-weight:800;min-height:56px}
+.expense-card .ec-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.expense-card .ec-head{display:flex;justify-content:space-between;font-size:13px}
+.expense-card .ec-head span{color:var(--muted);font-weight:600}
+.expense-card .ec-members{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.expense-card .ec-member{flex-direction:row;align-items:center;gap:12px;min-height:48px;padding:0 14px;font-size:14px;color:var(--text)}
+.expense-card .ec-member+.ec-member{border-top:1px solid var(--border)}
+.expense-card .ec-member input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.expense-card .ec-member span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.expense-card .ec-member em{font-style:normal;font-variant-numeric:tabular-nums}
+.expense-card .primary.full{margin:0;min-height:48px}
+.expense-card .text-button{align-self:center}
+.expense-card.done fieldset{opacity:.6}
+.ec-note{color:var(--muted);overflow-wrap:anywhere}
+.ec-done{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;color:var(--pos);font-weight:700}
+
+/* mark as paid popup */
+.receive-modal{display:flex;flex-direction:column;gap:14px}
+.receive-modal label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.receive-modal input{padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:18px}
+.pay-card .primary.full{margin-top:10px}
+
+/* six items in the bottom bar */
+.bottom-nav>button{min-width:0;flex:1 1 0;padding-left:2px;padding-right:2px;white-space:nowrap}
+.bottom-nav>button.bn-add{flex:0 0 auto}
+.bottom-nav>button.bn-ai svg{color:var(--accent)}
+
+.chat-bot{position:relative;box-shadow:0 10px 30px rgba(111,92,255,.4)}
+.chat-welcome small{display:flex;align-items:center;gap:6px}
+.chat-chips button{animation:riseIn .25s var(--ease) backwards}
+.chat-scan{display:flex;align-items:center;gap:8px;padding:12px 20px;border-radius:14px;border:1px dashed var(--accent);background:var(--accent-soft);color:var(--text);font-weight:700}
+.chat-quick{flex:none;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;margin:0;padding:0 12px 10px;scrollbar-width:none}
+.chat-quick button{flex:none;animation:none}
+/* the general popup form and input styles must not reshape the chat bar */
+.assistant-modal .chat-input{display:flex!important;flex-direction:row!important;flex-wrap:nowrap;gap:8px;margin:0 12px calc(12px + env(safe-area-inset-bottom))!important;padding:6px!important}
+.assistant-modal .chat-input input{width:auto!important;flex:1;min-height:42px!important;border:0!important;background:transparent!important;box-shadow:none!important;padding:0 6px!important;margin:0!important}
+.assistant-modal .chat-input .chat-btn{width:42px!important;height:42px;min-height:42px;margin:0;padding:0}
+.assistant-modal .chat-consent{flex-direction:row!important}.assistant-modal .chat-consent input{width:18px!important;min-height:18px!important;padding:0!important}

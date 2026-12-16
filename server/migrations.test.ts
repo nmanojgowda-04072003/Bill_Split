@@ -76,3 +76,11 @@ describe("live updates", () => {
     for (const table of ["notifications", "settlements", "trip_members", "expenses", "trips"]) expect(sql).toContain(`'${table}'`);
   });
 });
+
+describe("receiver marking a payment", () => {
+  it("only lets the caller be the receiver and checks the balance", () => {
+    const sql = read("receiver_marks_paid");
+    expect(sql).toMatch(/select p_trip_id,p_payer_id,auth\.uid\(\)/);
+    expect(sql).toMatch(/REPAYMENT_EXCEEDS_OUTSTANDING_BALANCE/);
+  });
+});

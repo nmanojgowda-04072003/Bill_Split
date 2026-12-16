@@ -171,7 +171,7 @@ app.post("/api/ai/read-receipt", requireUser, aiLimiter, async (req, res) => {
 
 app.post("/api/ai/parse-expense", requireUser, aiLimiter, async (req, res) => {
   const body = z.object({
-    text: z.string().trim().min(10).max(12000),
+    text: z.string().trim().min(3).max(12000),
     cloudProcessingConfirmed: z.literal(true)
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Provide readable receipt text and confirm cloud AI processing." });

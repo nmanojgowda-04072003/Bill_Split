@@ -1,26 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, FileText, Image as ImageIcon, Sparkles, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import { extractReceiptText, redactSensitiveText } from "./ocr";
-import { parseReceiptText } from "./parse";
+import { readBill } from "./readBill";
 import type { ReceiptDraft } from "./parse";
 import { getPlace } from "../../lib/location";
 import type { Place } from "../../lib/location";
 
 type Step = "choose" | "consent" | "reading" | "failed";
-
-// Shrinks big phone photos so uploads are fast (a 12 MP photo becomes ~400 KB).
-async function toJpegBase64(file: File): Promise<{ data: string; mime: "image/jpeg" }> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  const blob: Blob = await new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error("Could not process the photo.")), "image/jpeg", 0.82));
-  const buf = new Uint8Array(await blob.arrayBuffer());
-  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  return { data: btoa(bin), mime: "image/jpeg" };
-}
 
 export default function ScanBill({ userId, onClose, onDraft }: {
   userId: string; onClose: () => void; onDraft: (draft: ReceiptDraft, file: File, place: Place | null) => void;
@@ -61,26 +47,8 @@ export default function ScanBill({ userId, onClose, onDraft }: {
 
   async function read(f: File, useAi: boolean) {
     setStep("reading"); setProgress(0); setError("");
-    const isImage = f.type.startsWith("image/");
-    if (useAi && isImage && supabase) {
-      try {
-        setStatus("AI is reading your bill…");
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error("expired");
-        const img = await toJpegBase64(f);
-        const r = await fetch("/api/ai/read-receipt", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ image: img.data, mimeType: img.mime }) });
-        const body = await r.json().catch(() => ({}));
-        if (r.ok && body.data?.is_bill !== false && (body.data.total_amount || body.data.title || body.data.merchant)) {
-          const d = body.data;
-          return deliver({ title: d.title || d.merchant || "", amount: d.total_amount ? Number(d.total_amount).toFixed(2) : "", date: d.expense_date || "", category: d.category || "other", items: d.items, source: "ai" }, f);
-        }
-      } catch { /* fall through to on-device reading */ }
-    }
     try {
-      setStatus(useAi ? "AI is busy, reading on your phone instead…" : "Reading your bill on your phone…");
-      const text = redactSensitiveText(await extractReceiptText(f, setProgress));
-      if (text.replace(/\s/g, "").length < 10) throw new Error("We couldn't find any text. Try a clearer, well-lit photo.");
-      await deliver(parseReceiptText(text), f);
+      await deliver(await readBill(f, useAi, setStatus, setProgress), f);
     } catch (e) {
       setError(e instanceof Error ? e.message : "We couldn't read this bill."); setStep("failed");
     }
