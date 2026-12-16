@@ -20,14 +20,16 @@ async function listFiles(bucket: string, folder: string): Promise<string[]> {
 
 export default function DeleteTripModal({ tripId, tripName, onClose, onDeleted }: { tripId: string; tripName: string; onClose: () => void; onDeleted: () => void }) {
   const [typed, setTyped] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const matches = typed.trim() === tripName.trim();
+  // capitals and extra spaces don't matter: phone keyboards add them on their own
+  const simple = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  const matches = simple(typed) === simple(tripName);
 
   async function remove(event: FormEvent) {
     event.preventDefault();
     if (!matches || busy || !supabase) return;
     setBusy(true); setError("");
     try {
-      const args = { p_trip_id: tripId, p_confirm_name: typed };
+      const args = { p_trip_id: tripId, p_confirm_name: tripName };
       // Check permission before touching any file, so a refused delete loses nothing.
       const check = await supabase.rpc("delete_trip", { ...args, p_dry_run: true });
       if (check.error) throw check.error;
@@ -52,7 +54,8 @@ export default function DeleteTripModal({ tripId, tripName, onClose, onDeleted }
       <header><div><small>DELETE TRIP</small><h2>Delete “{tripName}”?</h2><p>This removes all expenses, repayments, receipts, photos, members and history for everyone. It cannot be undone.</p></div><button type="button" className="icon" disabled={busy} onClick={onClose} aria-label="Close"><X/></button></header>
       <form onSubmit={remove}>
         {error && <div className="notice">{error}</div>}
-        <label>Type the trip name to confirm<input autoFocus value={typed} onChange={e => setTyped(e.target.value)} placeholder={tripName} autoComplete="off"/></label>
+        <label>Type the trip name to confirm<input autoFocus value={typed} onChange={e => setTyped(e.target.value)} placeholder={tripName} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}/></label>
+        <small className={matches ? "confirm-hint ok" : "confirm-hint"} aria-live="polite">{matches ? "Name matches. You can delete the trip now." : <>The button turns red when you type <b>{tripName.trim()}</b>.</>}</small>
         <button type="submit" className="primary full danger-button" disabled={!matches || busy}><Trash2 size={15}/> {busy ? "Deleting…" : "Delete trip forever"}</button>
       </form>
     </section>

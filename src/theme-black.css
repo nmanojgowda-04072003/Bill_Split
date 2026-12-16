@@ -655,3 +655,4 @@ body:has(.backdrop,.picker-backdrop,.sheet-backdrop,.success-backdrop){overflow:
 .held-row strong{font:800 19px Manrope,sans-serif}
 .held-row em{font-style:normal;font-size:12px;font-weight:800;color:#ffb020;padding:4px 10px;border-radius:999px;background:rgba(255,176,32,.14)}
 .pay-card.held p{margin:0;color:var(--muted);font-size:14px}
+.confirm-hint{color:var(--muted)}.confirm-hint.ok{color:#22c38e}
