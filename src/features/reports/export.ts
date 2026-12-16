@@ -22,6 +22,17 @@ export function formatPdfMoney(minor: number, currency: string): string {
 const prettyDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const CATEGORY_LABEL: Record<string, string> = { food: "Food & dining", transport: "Transport", stay: "Stay", activities: "Activities", shopping: "Shopping", other: "Other" };
 
+// The report still downloads if the logo can't be fetched (offline, tests).
+async function loadLogo(): Promise<string | null> {
+  try {
+    const res = await fetch("/icon-192.png");
+    if (!res.ok) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return "data:image/png;base64," + btoa(bin);
+  } catch { return null; }
+}
+
 export async function exportTripPdf(args: {
   trip: ReportTrip; expenses: ReportExpense[]; balances: ReportBalance[]; members: ReportMember[];
 }) {
@@ -38,7 +49,10 @@ export async function exportTripPdf(args: {
   // ---- Header band ----
   doc.setFillColor(...PURPLE); doc.rect(0, 0, W, 44, "F");
   doc.setFillColor(255, 255, 255); doc.setGState(new (doc as any).GState({ opacity: 0.12 })); doc.circle(W - 14, 6, 34, "F"); doc.setGState(new (doc as any).GState({ opacity: 1 }));
-  doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("TRIPSPLIT  ·  EXPENSE REPORT", M, 13);
+  doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+  const logo = await loadLogo();
+  if (logo) doc.addImage(logo, "PNG", M, 6.5, 9, 9);
+  doc.text("TRIPSPLIT  ·  EXPENSE REPORT", logo ? M + 12 : M, 13);
   doc.setFontSize(24); doc.text(doc.splitTextToSize(trip.name, CW)[0], M, 26);
   doc.setFont("helvetica", "normal"); doc.setFontSize(10);
   doc.text(trip.destination + "   |   " + prettyDate(trip.start_date) + " - " + prettyDate(trip.end_date), M, 35);
@@ -185,6 +199,9 @@ export async function exportTripExcel(args: {
   summary.getColumn(1).width = 28;
   summary.getColumn(2).width = 42;
   summary.getColumn(1).font = { bold: true };
+
+  const logoData = await loadLogo();
+  if (logoData) summary.addImage(workbook.addImage({ base64: logoData, extension: "png" }), { tl: { col: 3, row: 0 }, ext: { width: 72, height: 72 } });
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });

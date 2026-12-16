@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
@@ -31,7 +31,19 @@ export default function NotificationCenter({onOpenTrip}:{onOpenTrip:(tripId:stri
     }
   }
 
-  useEffect(()=>{void loadNotifications();},[]);
+  // Check for new activity while the app is open, and pop a system notification if allowed.
+  const seen=useRef<Set<string>|null>(null);
+  useEffect(()=>{
+    void loadNotifications();
+    const timer=setInterval(()=>void loadNotifications(),60000);
+    return ()=>clearInterval(timer);
+  },[]);
+  useEffect(()=>{
+    if(!items.length)return;
+    if(seen.current&&"Notification" in window&&Notification.permission==="granted")
+      for(const n of items)if(!n.is_read&&!seen.current.has(n.id)){try{new Notification(n.title,{body:n.message,icon:"/icon-192.png",tag:n.id});}catch{/* some mobile browsers only allow this from a service worker */}}
+    seen.current=new Set(items.map(n=>n.id));
+  },[items]);
 
   async function markRead(item:NotificationItem) {
     if(!supabase)return;
@@ -64,7 +76,7 @@ export default function NotificationCenter({onOpenTrip}:{onOpenTrip:(tripId:stri
   }
 
   return <div className="notification-center">
-    <button className="icon notification-trigger" onClick={()=>{const next=!open;setOpen(next);if(next)void loadNotifications();}} aria-label={unreadCount?unreadCount+" unread notifications":"Notifications"}>
+    <button className="icon notification-trigger" onClick={()=>{const next=!open;setOpen(next);if(next&&"Notification" in window&&Notification.permission==="default")void Notification.requestPermission();if(next)void loadNotifications();}} aria-label={unreadCount?unreadCount+" unread notifications":"Notifications"}>
       <Bell/>{unreadCount>0&&<span className="notification-count">{unreadCount>99?"99+":unreadCount}</span>}
     </button>
     {open&&<><button className="notification-scrim" aria-label="Close notifications" onClick={()=>setOpen(false)}/><section className="notification-popover"><header><div><b>Notifications</b><small>{unreadCount} unread</small></div><div>{unreadCount>0&&<button className="notification-mark-all" onClick={()=>void markAllRead()}><CheckCheck size={13}/> Mark all read</button>}<button className="icon" onClick={()=>setOpen(false)} aria-label="Close"><X size={16}/></button></div></header>{error&&<p className="notification-error">{error}</p>}{loading?<div className="notification-empty">Loading notifications…</div>:items.length===0?<div className="notification-empty">You're all caught up.</div>:<div className="notification-list">{items.map(item=><button className={"notification-item "+(!item.is_read?"unread":"")} key={item.id} onClick={()=>void markRead(item)}><span className="notification-dot"/><span className="notification-copy"><b>{item.title}</b><small>{item.message}</small><time>{new Date(item.created_at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</time></span></button>)}</div>}</section></>}

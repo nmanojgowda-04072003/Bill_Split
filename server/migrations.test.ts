@@ -37,4 +37,11 @@ describe("supabase migrations", () => {
     expect(sql.match(/storage\.foldername\(name\)\)\[1\]=auth\.uid\(\)::text/g)?.length).toBe(3);
     expect(sql).toMatch(/file_size_limit/);
   });
+  it("expense locations: members can read, only the expense creator can add", () => {
+    const sql = read("expense_locations");
+    expect(sql).toMatch(/enable row level security/);
+    expect(sql).toMatch(/for select to authenticated using \(public\.is_active_trip_member\(trip_id\)\)/);
+    expect(sql).toMatch(/e\.created_by=auth\.uid\(\)/);
+    expect(sql).not.toMatch(/for (update|delete)/);
+  });
 });

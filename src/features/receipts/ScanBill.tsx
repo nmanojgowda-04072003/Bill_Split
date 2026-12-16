@@ -4,6 +4,8 @@ import { supabase } from "../../lib/supabase";
 import { extractReceiptText, redactSensitiveText } from "./ocr";
 import { parseReceiptText } from "./parse";
 import type { ReceiptDraft } from "./parse";
+import { getPlace } from "../../lib/location";
+import type { Place } from "../../lib/location";
 
 type Step = "choose" | "consent" | "reading" | "failed";
 
@@ -21,7 +23,7 @@ async function toJpegBase64(file: File): Promise<{ data: string; mime: "image/jp
 }
 
 export default function ScanBill({ userId, onClose, onDraft }: {
-  userId: string; onClose: () => void; onDraft: (draft: ReceiptDraft, file: File) => void;
+  userId: string; onClose: () => void; onDraft: (draft: ReceiptDraft, file: File, place: Place | null) => void;
 }) {
   const [step, setStep] = useState<Step>("choose");
   const [file, setFile] = useState<File | null>(null);
@@ -31,6 +33,11 @@ export default function ScanBill({ userId, onClose, onDraft }: {
   const [error, setError] = useState("");
   const [consent, setConsent] = useState<boolean | null>(null);
   const camRef = useRef<HTMLInputElement>(null), galRef = useRef<HTMLInputElement>(null), pdfRef = useRef<HTMLInputElement>(null);
+
+  const place = useRef<Promise<Place | null>>(Promise.resolve(null));
+  // Asks for location on the same tap that opens the camera/gallery.
+  function open(input: HTMLInputElement | null) { place.current = getPlace(); input?.click(); }
+  async function deliver(draft: ReceiptDraft, f: File) { onDraft(draft, f, await place.current); }
 
   useEffect(() => {
     if (!supabase) return;
@@ -65,7 +72,7 @@ export default function ScanBill({ userId, onClose, onDraft }: {
         const body = await r.json().catch(() => ({}));
         if (r.ok && body.data?.is_bill !== false && (body.data.total_amount || body.data.title || body.data.merchant)) {
           const d = body.data;
-          return onDraft({ title: d.title || d.merchant || "", amount: d.total_amount ? Number(d.total_amount).toFixed(2) : "", date: d.expense_date || "", category: d.category || "other", items: d.items, source: "ai" }, f);
+          return deliver({ title: d.title || d.merchant || "", amount: d.total_amount ? Number(d.total_amount).toFixed(2) : "", date: d.expense_date || "", category: d.category || "other", items: d.items, source: "ai" }, f);
         }
       } catch { /* fall through to on-device reading */ }
     }
@@ -73,7 +80,7 @@ export default function ScanBill({ userId, onClose, onDraft }: {
       setStatus(useAi ? "AI is busy, reading on your phone instead…" : "Reading your bill on your phone…");
       const text = redactSensitiveText(await extractReceiptText(f, setProgress));
       if (text.replace(/\s/g, "").length < 10) throw new Error("We couldn't find any text. Try a clearer, well-lit photo.");
-      onDraft(parseReceiptText(text), f);
+      await deliver(parseReceiptText(text), f);
     } catch (e) {
       setError(e instanceof Error ? e.message : "We couldn't read this bill."); setStep("failed");
     }
@@ -86,12 +93,13 @@ export default function ScanBill({ userId, onClose, onDraft }: {
       <header><div><small>SCAN A BILL</small><h2>{step === "reading" ? "Reading your bill" : "Add a bill"}</h2><p>We'll fill in the details for you. You can check them before saving.</p></div><button className="icon" onClick={onClose} aria-label="Close"><X /></button></header>
 
       {step === "choose" && <div className="scan-choices">
-        <button className="scan-choice" onClick={() => camRef.current?.click()}><i><Camera /></i><b>Take a photo</b><small>Open your camera</small></button>
-        <button className="scan-choice" onClick={() => galRef.current?.click()}><i><ImageIcon /></i><b>Choose from gallery</b><small>Pick a saved photo or screenshot</small></button>
-        <button className="scan-choice" onClick={() => pdfRef.current?.click()}><i><FileText /></i><b>Upload a PDF</b><small>E-bills and invoices</small></button>
+        <button className="scan-choice" onClick={() => open(camRef.current)}><i><Camera /></i><b>Take a photo</b><small>Open your camera</small></button>
+        <button className="scan-choice" onClick={() => open(galRef.current)}><i><ImageIcon /></i><b>Choose from gallery</b><small>Pick a saved photo or screenshot</small></button>
+        <button className="scan-choice" onClick={() => open(pdfRef.current)}><i><FileText /></i><b>Upload a PDF</b><small>E-bills and invoices</small></button>
         <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={e => { picked(e.target.files?.[0]); e.target.value = ""; }} />
         <input ref={galRef} type="file" accept="image/*" hidden onChange={e => { picked(e.target.files?.[0]); e.target.value = ""; }} />
         <input ref={pdfRef} type="file" accept="application/pdf" hidden onChange={e => { picked(e.target.files?.[0]); e.target.value = ""; }} />
+        <small className="scan-loc-note">We'll ask to save your location with the bill so your group can see where it was. You can say no.</small>
         {error && <div className="notice err">{error}</div>}
       </div>}
 

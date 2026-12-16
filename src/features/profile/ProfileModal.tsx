@@ -1,3 +1,4 @@
+import Select from "../../components/Select";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Camera, Mail, Phone, User, X, Wallet, Trash2 } from "lucide-react";
@@ -74,7 +75,7 @@ export default function ProfileModal({ userId, email, profile, onClose, onSaved 
         <label>Full name<span className="field"><User /><input required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="Your name" /></span></label>
         <label>Phone number<span className="field"><Phone /><input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98765 43210" /></span></label>
         <label>Email<span className="field"><Mail /><input value={email} disabled readOnly /></span></label>
-        <label>Preferred currency<span className="field"><Wallet /><select value={currency} onChange={e => setCurrency(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></span></label>
+        <label>Preferred currency<span className="field"><Wallet /><Select title="Currency" value={currency} onChange={e => setCurrency(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</Select></span></label>
         {msg && <div className={"notice" + (msg.ok ? "" : " err")}>{msg.text}</div>}
         <button className="primary full" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
       </form>

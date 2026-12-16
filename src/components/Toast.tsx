@@ -1,15 +1,17 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
 
 const BAD = /couldn'?t|could not|can'?t|cannot|failed|invalid|expired|error|unable|denied|not allowed|not enabled|wrong|too (big|large)|no longer|already/i;
 
 // Floating alert that appears over whatever you're looking at and dismisses itself.
 export default function Toast({ message, onClose, ms = 5500 }: { message: string; onClose: () => void; ms?: number }) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(onClose, ms);
+    const t = setTimeout(() => close.current(), ms);
     return () => clearTimeout(t);
-  }, [message, ms, onClose]);
+  }, [message, ms]);
   if (!message) return null;
   const bad = BAD.test(message);
   return <div className={"toast " + (bad ? "toast-bad" : "toast-good")} role={bad ? "alert" : "status"} aria-live="polite">
