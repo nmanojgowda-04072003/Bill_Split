@@ -1,7 +1,8 @@
+import { signOut } from "../../lib/session";
 import Select from "../../components/Select";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Camera, Mail, Phone, User, X, Wallet, Trash2 } from "lucide-react";
+import { LogOut, Camera, Mail, Phone, User, X, Wallet, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
 export type Profile = { full_name: string; phone: string | null; avatar_url: string | null; preferred_currency: string };
@@ -78,7 +79,7 @@ export default function ProfileModal({ userId, email, profile, onClose, onSaved 
         <label>Preferred currency<span className="field"><Wallet /><Select title="Currency" value={currency} onChange={e => setCurrency(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</Select></span></label>
         {msg && <div className={"notice" + (msg.ok ? "" : " err")}>{msg.text}</div>}
         <button className="primary full" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
-      </form>
+      </form><button type="button" className="secondary-action profile-signout" onClick={()=>void signOut()}><LogOut size={16}/> Sign out</button>
     </section>
   </div>;
 }

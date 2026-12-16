@@ -191,7 +191,7 @@ input::placeholder,textarea::placeholder{color:#5d5d72}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @media(max-width:760px){
   /* bottom bar replaces the hamburger menu and the theme button on the dashboard */
-  .dash-menu,.main:has(.dash-menu) .topbar .theme-toggle,.main:has(.dash-menu) .topbar .top-right>small{display:none!important}
+  .dash-menu,.main:has(.dash-menu) .topbar .top-right>small{display:none!important}
   .main:has(.dash-menu) .sidebar,.sidebar.open{display:none}
 }
 
@@ -554,3 +554,75 @@ body:has(.backdrop,.picker-backdrop,.sheet-backdrop,.success-backdrop){overflow:
 :is(.summary-grid,.trip-grid,.workspace-stats,.quick-actions)>:nth-child(3){animation-delay:.1s}
 :is(.trip-grid,.quick-actions)>:nth-child(4){animation-delay:.15s}
 @media(max-width:760px){.summary-grid strong{font-size:24px}.trip-hero{padding:20px 18px}.trip-cover{height:104px}.trip-tabs{overflow-x:auto;scrollbar-width:none}}
+
+/* Overview shortcuts: all in one row, including Ask AI */
+.quick-actions{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.quick-actions[hidden]{display:none!important}
+.quick-actions button{min-width:0;padding-left:2px!important;padding-right:2px!important;text-align:center}
+.quick-actions button:last-child{--q1:#6a4cff;--q2:#22c1c3}
+@media(max-width:480px){.quick-actions button{font-size:11.5px}.quick-actions button i{width:40px;height:40px;border-radius:14px}}
+
+/* "Total spent" must stay coloured in light theme too (a white !important rule was winning) */
+:root .summary-grid article:nth-child(2){background:linear-gradient(135deg,#6a4cff 0%,#b34be6 55%,#ff6f91 100%)!important;color:#fff!important}
+/* keep the open More sheet above the bottom bar */
+.trip-hero:has(.more-menu[open]){z-index:80!important}
+.tab-anchor{scroll-margin-top:84px}
+/* short sections still need room to scroll up to */
+.workspace-page{min-height:calc(100dvh + 260px)}
+
+/* ---- Charts ---- */
+.ring{display:flex;align-items:center;justify-content:center;gap:28px;flex-wrap:wrap}
+.ring-chart{position:relative;width:220px;max-width:100%;flex:none}
+.ring-chart svg{display:block;width:100%;height:auto}
+.ring-track,.ring-part{fill:none;stroke-width:18}
+.ring-track{stroke:var(--surface-2);opacity:.6}
+.ring-part{stroke-linecap:round;cursor:pointer;transition:opacity .2s,stroke-width .2s}
+.ring-part.on{stroke-width:24}.ring-part.off{opacity:.3}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.ring-center small{color:var(--muted);text-transform:capitalize}
+.ring-center b{font:800 clamp(17px,5vw,21px) Manrope,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.ring-legend{flex:1;min-width:min(100%,240px);display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.ring-legend button{display:grid;grid-template-columns:minmax(0,1fr) auto 42px;gap:6px 10px;align-items:baseline;width:100%;padding:9px 12px;border:1px solid transparent;border-radius:14px;background:none;color:var(--text);text-align:left}
+.ring-legend button[aria-pressed="true"]{background:var(--surface-2);border-color:var(--border)}
+.ring-legend span{font-weight:700;text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ring-legend em{font-style:normal;text-align:right;color:var(--muted);font-size:13px}
+.ring-legend button>i{grid-column:1/-1;display:block;height:6px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.ring-legend button>i>i{display:block;height:100%;border-radius:6px}
+.bars-head{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+.bars-head b{font:800 24px Manrope,sans-serif}.bars-head small,.bars-empty{color:var(--muted)}
+.bars-row{display:flex;gap:8px;height:170px;overflow-x:auto;scrollbar-width:none}
+.bars-row .bar{flex:1 0 40px;max-width:64px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--muted)}
+.bar span{flex:1;width:100%;display:flex;align-items:flex-end;border-radius:12px;background:color-mix(in srgb,var(--surface-2) 60%,transparent);overflow:hidden}
+.bar span i{display:block;width:100%;border-radius:12px;background:linear-gradient(180deg,#a78bfa,#6a4cff);opacity:.45;transition:opacity .2s}
+.bar.on span i{opacity:1;background:linear-gradient(180deg,#ff6f91,#8b5cf6 80%)}
+.bar small{font-size:11px;white-space:nowrap}.bar.on small{color:var(--text);font-weight:700}
+
+/* ---- Suggested settlements: who pays whom, at a glance ---- */
+.settlement-plan{background:none!important;border:0!important;padding:0!important}
+.plan-heading{margin-bottom:12px}.plan-heading em{margin-left:auto;font-style:normal;font-size:12px;color:var(--muted);padding:4px 10px;border-radius:999px;background:var(--surface-2)}
+.pay-card{display:flex;flex-direction:column;gap:14px;margin-bottom:10px;padding:16px 14px;border:1px solid var(--border);border-radius:20px;background:var(--surface)}
+.pay-card.owe{--pay:#ff5d73}.pay-card.get{--pay:#22c38e}
+.pay-card:is(.owe,.get){border-color:color-mix(in srgb,var(--pay) 45%,transparent)}
+.pay-flow{display:flex;align-items:flex-start;gap:8px}
+.pay-person{flex:0 0 72px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0}
+.pay-person>:first-child{width:46px;height:46px}
+.pay-person span{max-width:100%;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay-mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.pay-mid strong{font:800 19px Manrope,sans-serif;color:var(--pay,var(--text));white-space:nowrap}
+.pay-mid i{position:relative;width:100%;height:2px;background:linear-gradient(90deg,transparent,var(--pay,var(--accent)))}
+.pay-mid i::after{content:"";position:absolute;right:0;top:-4px;border:5px solid transparent;border-left-color:var(--pay,var(--accent));border-right:0}
+.pay-mid small{color:var(--muted);font-size:12px}
+.settled-all{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 16px;border:1px dashed var(--border);border-radius:20px;text-align:center}
+.settled-all svg{color:#22c38e}.settled-all p{margin:0;color:var(--muted)}
+.profile-signout{width:100%;min-height:48px;justify-content:center;margin-top:12px;color:#ff5d73}
+
+/* Repayments waiting for an answer */
+.approvals{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.approval{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid rgba(255,176,32,.45);border-radius:20px;background:var(--surface)}
+.approval>div:first-child{display:flex;flex-direction:column;gap:4px}
+.approval small{color:var(--muted)}
+.approval-actions{display:flex;gap:8px}
+.approval-actions button{flex:1;min-height:46px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);color:var(--text);font-weight:700}
+.approval-actions button.approve{flex:2;border-color:transparent;background:#16a374;color:#fff}
+.approval.waiting{border-style:dashed}
+.pay-waiting{text-align:center;color:var(--muted);font-size:13px}
