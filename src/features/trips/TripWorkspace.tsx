@@ -12,6 +12,7 @@ import type { Place } from "../../lib/location";
 import ScanBill from "../receipts/ScanBill";
 import DeleteTripModal from "./DeleteTripModal";
 import { useLive } from "../../lib/live";
+import { useSwipe } from "../../lib/swipe";
 import { saveExpense } from "./saveExpense";
 import type { CardDraft } from "../assistant/ExpenseCard";
 import Skeleton from "../../components/Skeleton";
@@ -121,18 +122,33 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   },[moreOpen]);
 
   // Choosing a section brings its content into view; Overview and a newly opened trip start at the top.
+  const [showAssistant,setShowAssistant]=useState(false);
+  // on phones, swiping sideways moves between the screens in the same order as the bottom bar
+  const swiped=useRef(0);
+  useSwipe(step=>{
+    const order=["overview","balances","members","receipts","activity"] as const;
+    const next=order[order.indexOf(tab as typeof order[number])+step];
+    if(!next||showAssistant)return;
+    swiped.current=step;setMoreOpen(false);setTab(next);
+  });
   const contentStart=useRef<HTMLDivElement>(null);
   const shownTab=useRef(tab);
   useEffect(()=>{window.scrollTo(0,0);},[trip.id]);
   useEffect(()=>{
     if(shownTab.current===tab)return;
     shownTab.current=tab;
+    const step=swiped.current;swiped.current=0;
+    if(step&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      // slide the new screen in from the side it was swiped from; fixed bars and popups stay still
+      for(let el=contentStart.current?.nextElementSibling;el;el=el.nextElementSibling){
+        if(getComputedStyle(el).position!=="fixed")el.animate?.([{transform:`translateX(${step*32}px)`,opacity:0},{transform:"none",opacity:1}],{duration:220,easing:"ease-out"});
+      }
+    }
     if(tab==="overview")window.scrollTo({top:0,behavior:"smooth"});
     else contentStart.current?.scrollIntoView({behavior:"smooth",block:"start"});
   },[tab]);
 
   // the assistant opens as a popup over the current section instead of being a section of its own
-  const [showAssistant,setShowAssistant]=useState(false);
   function openSection(key:typeof tab){if(key==="assistant")setShowAssistant(true);else setTab(key);}
 
   async function refresh() {
