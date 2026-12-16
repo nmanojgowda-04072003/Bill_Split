@@ -57,3 +57,15 @@ describe("delete_trip", () => {
     expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]))).toBe(true);
   });
 });
+
+describe("repayments in balances", () => {
+  it("raise the payer's net and lower the receiver's", () => {
+    expect(read("fix_repayment_direction")).toMatch(/\+ coalesce\(ps\.amount,0\) - coalesce\(rs\.amount,0\) as net_minor/);
+  });
+});
+
+describe("removing a member", () => {
+  it("is refused while they still have money outstanding", () => {
+    expect(read("keep_members_until_settled")).toMatch(/MEMBER_HAS_UNSETTLED_BALANCE/);
+  });
+});

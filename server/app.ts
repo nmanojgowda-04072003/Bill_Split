@@ -8,6 +8,7 @@ import { z } from "zod";
 import { suggestSettlements } from "./financial/settlement.js";
 import { calculateSplit, type SplitMethod } from "./financial/split.js";
 import { localAssistantAnswer } from "./assistant.js";
+import { describeNotification } from "./notificationText.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -75,14 +76,16 @@ app.get("/api/notifications", requireUser, async (_req, res) => {
   const userId=res.locals.user.id as string;
   const [itemsResult,countResult]=await Promise.all([
     res.locals.supabase.from("notifications")
-      .select("id,trip_id,notification_type,title,message,reference_type,reference_id,is_read,created_at")
+      .select("id,trip_id,notification_type,title,message,reference_type,reference_id,is_read,created_at,trips(name),activity_events(profiles(full_name))")
       .eq("user_id",userId).order("created_at",{ascending:false}).limit(50),
     res.locals.supabase.from("notifications")
       .select("id",{count:"exact",head:true}).eq("user_id",userId).eq("is_read",false)
   ]);
   if(itemsResult.error||countResult.error)
     return res.status(400).json({error:"NOTIFICATIONS_UNAVAILABLE",message:"Notifications could not be loaded."});
-  return res.status(200).json({data:itemsResult.data??[],unreadCount:countResult.count??0});
+  type Row={notification_type:string;title:string;message:string;trips:{name:string}|null;activity_events:{profiles:{full_name:string|null}|null}|null};
+  const data=((itemsResult.data??[]) as unknown as Row[]).map(({trips,activity_events,...item})=>({...item,...describeNotification(item,activity_events?.profiles?.full_name,trips?.name)}));
+  return res.status(200).json({data,unreadCount:countResult.count??0});
 });
 
 app.patch("/api/notifications/:notificationId/read", requireUser, async (req, res) => {
@@ -406,7 +409,7 @@ app.delete("/api/trips/:tripId/members/:userId", requireUser, async (req, res) =
   const {data,error}=await res.locals.supabase.rpc("manage_trip_member",{
     p_trip_id:tripId.data,p_user_id:userId.data,p_action:"remove"
   });
-  if(error)return res.status(error.code==="42501"?403:400).json({error:"MEMBER_REMOVAL_FAILED",message:error.message});
+  if(error)return res.status(error.code==="42501"?403:400).json({error:"MEMBER_REMOVAL_FAILED",message:error.message.includes("MEMBER_HAS_UNSETTLED_BALANCE")?"This person still has money to pay or receive on this trip. Settle up first, then remove them.":error.message});
   return res.status(200).json({data:{userId:data.user_id,status:data.status}});
 });
 

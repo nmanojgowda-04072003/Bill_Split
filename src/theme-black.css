@@ -626,3 +626,22 @@ body:has(.backdrop,.picker-backdrop,.sheet-backdrop,.success-backdrop){overflow:
 .approval-actions button.approve{flex:2;border-color:transparent;background:#16a374;color:#fff}
 .approval.waiting{border-style:dashed}
 .pay-waiting{text-align:center;color:var(--muted);font-size:13px}
+
+/* Home shows everything; Trips shows only the trip list; Spending shows only the money */
+.page[data-view="trips"]>:is(.page-head,.join-requests,.approvals,.summary-grid,.donut-panel){display:none!important}
+.page[data-view="spending"]>:is(.page-head,.join-requests,.approvals,.section-head,.trip-grid,.empty){display:none!important}
+.page[data-view="trips"]>.section-head{margin-top:0}
+
+/* My own result, in words */
+.my-balance{display:flex;align-items:center;gap:14px;margin-bottom:18px;padding:18px;border-radius:22px;border:1px solid var(--border);background:var(--surface)}
+.my-balance>.avatar{width:52px;height:52px;flex:none}
+.my-balance small{display:block;color:var(--muted);font-size:14px;font-weight:700}
+.my-balance b{font:800 28px Manrope,sans-serif}
+.my-balance.gets{border-color:rgba(34,195,142,.5);background:linear-gradient(160deg,rgba(34,195,142,.18),transparent 75%),var(--surface)}.my-balance.gets b{color:#22c38e}
+.my-balance.owes{border-color:rgba(255,93,115,.5);background:linear-gradient(160deg,rgba(255,93,115,.18),transparent 75%),var(--surface)}.my-balance.owes b{color:#ff5d73}
+.balance-row{flex-wrap:wrap}
+
+.danger-zone{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:28px;text-align:center}
+.danger-zone[hidden]{display:none}
+.danger-zone small{color:var(--muted)}
+.delete-trip-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,360px);min-height:50px;border:1px solid rgba(255,93,115,.55);border-radius:16px;background:rgba(255,93,115,.1);color:#ff5d73;font-weight:800}
