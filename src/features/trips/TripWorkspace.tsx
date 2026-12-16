@@ -51,7 +51,8 @@ export default function TripWorkspace({ trip, userId, onBack }: { trip: Trip; us
   const [loading, setLoading] = useState(true);
   const [ledgerLocked, setLedgerLocked] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [tab, setTab] = useState<"overview"|"expenses"|"balances"|"members"|"receipts"|"activity"|"assistant">("overview");
+  const [tab, setTab] = useState<"overview"|"expenses"|"balances"|"members"|"receipts"|"activity"|"assistant">(()=>(sessionStorage.getItem("tab:"+trip.id) as null|"overview"|"balances"|"members"|"receipts"|"activity")??"overview");
+  useEffect(()=>{sessionStorage.setItem("tab:"+trip.id,tab);},[trip.id,tab]);
   const [tripStatus, setTripStatus] = useState(trip.status);
   const [budgetMinor,setBudgetMinor]=useState<number|null>(trip.estimated_budget_minor??null);
   const [budgetInput,setBudgetInput]=useState(trip.estimated_budget_minor==null?"":(trip.estimated_budget_minor/100).toFixed(2));
