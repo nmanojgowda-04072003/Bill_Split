@@ -7,8 +7,6 @@ export type ReportExpense = {
 export type ReportBalance = { user_id: string; net_minor: number };
 export type ReportMember = { user_id: string; profiles?: { full_name?: string | null; email?: string | null } | null };
 
-const formatMoney = (minor: number, currency: string) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(minor / 100);
 const safeFilename = (name: string) =>
   name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "trip";
 const memberName = (id: string, members: ReportMember[]) => {
@@ -16,61 +14,121 @@ const memberName = (id: string, members: ReportMember[]) => {
   return member?.profiles?.full_name || member?.profiles?.email || "Trip member";
 };
 
+// jsPDF's built-in fonts have no ₹ glyph (it prints as "¹"), so the PDF uses "Rs." / the currency code instead.
+export function formatPdfMoney(minor: number, currency: string): string {
+  const n = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(minor) / 100);
+  return (minor < 0 ? "-" : "") + (currency === "INR" ? "Rs. " : currency + " ") + n;
+}
+const prettyDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const CATEGORY_LABEL: Record<string, string> = { food: "Food & dining", transport: "Transport", stay: "Stay", activities: "Activities", shopping: "Shopping", other: "Other" };
+
 export async function exportTripPdf(args: {
   trip: ReportTrip; expenses: ReportExpense[]; balances: ReportBalance[]; members: ReportMember[];
 }) {
   const { default: JsPDF } = await import("jspdf");
   const doc = new JsPDF({ unit: "mm", format: "a4" });
   const { trip, expenses, balances, members } = args;
+  const W = 210, M = 14, CW = W - M * 2;
+  const money = (minor: number) => formatPdfMoney(minor, trip.currency);
   const total = expenses.reduce((sum, item) => sum + Number(item.amount_minor), 0);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.text("TripSplit", 16, 19);
-  doc.setFontSize(15);
-  doc.text(trip.name, 16, 31);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(trip.destination + " | " + trip.start_date + " to " + trip.end_date, 16, 38);
-  doc.text("Generated " + new Date().toLocaleString("en-IN"), 16, 44);
-  doc.setFont("helvetica", "bold");
-  doc.text("Total confirmed expenses: " + formatMoney(total, trip.currency), 16, 56);
+  const PURPLE: [number, number, number] = [99, 82, 232], INK: [number, number, number] = [24, 20, 41], MUTED: [number, number, number] = [110, 105, 135];
+  const LINE: [number, number, number] = [229, 226, 242], SOFT: [number, number, number] = [246, 245, 252];
+  const GREEN: [number, number, number] = [16, 150, 105], RED: [number, number, number] = [214, 60, 80];
+
+  // ---- Header band ----
+  doc.setFillColor(...PURPLE); doc.rect(0, 0, W, 44, "F");
+  doc.setFillColor(255, 255, 255); doc.setGState(new (doc as any).GState({ opacity: 0.12 })); doc.circle(W - 14, 6, 34, "F"); doc.setGState(new (doc as any).GState({ opacity: 1 }));
+  doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("TRIPSPLIT  ·  EXPENSE REPORT", M, 13);
+  doc.setFontSize(24); doc.text(doc.splitTextToSize(trip.name, CW)[0], M, 26);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+  doc.text(trip.destination + "   |   " + prettyDate(trip.start_date) + " - " + prettyDate(trip.end_date), M, 35);
+
+  // ---- Summary cards ----
+  const cards: Array<[string, string, string?]> = [["TOTAL SPENT", money(total)], ["EXPENSES", String(expenses.length)]];
   if (trip.estimated_budget_minor != null) {
-    doc.setFont("helvetica", "normal");
-    doc.text("Planned budget: " + formatMoney(trip.estimated_budget_minor, trip.currency), 16, 62);
-    doc.text("Remaining budget: " + formatMoney(trip.estimated_budget_minor - total, trip.currency), 16, 68);
-  }
-  doc.setFontSize(12);
-  doc.text("Expense ledger", 16, 69);
-  let y = 77;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  for (const expense of expenses) {
-    const line = new Date(expense.expense_date).toLocaleDateString("en-IN") + " | " + expense.title +
-      " (" + expense.category + ") | Paid by " + memberName(expense.paid_by, members) +
-      " | " + formatMoney(Number(expense.amount_minor), trip.currency);
-    const wrapped = doc.splitTextToSize(line, 176);
-    if (y + wrapped.length * 4 > 280) { doc.addPage(); y = 18; }
-    doc.text(wrapped, 16, y);
-    y += wrapped.length * 4 + 3;
-  }
-  if (y + 20 > 280) { doc.addPage(); y = 18; }
-  y += 7;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("Member balances", 16, y);
-  y += 8;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  for (const balance of balances) {
-    if (y > 280) { doc.addPage(); y = 18; }
-    const net = Number(balance.net_minor);
-    const status = net > 0 ? "is owed" : net < 0 ? "owes" : "settled";
-    doc.text(memberName(balance.user_id, members) + " " + status + ": " + formatMoney(Math.abs(net), trip.currency), 16, y);
+    const left = trip.estimated_budget_minor - total;
+    cards.push([left >= 0 ? "BUDGET LEFT" : "OVER BUDGET", money(Math.abs(left)), left >= 0 ? "ok" : "bad"]);
+  } else cards.push(["PER MEMBER", money(members.length ? Math.round(total / members.length) : 0)]);
+  const cw = (CW - 8) / 3;
+  cards.forEach(([label, value, tone], i) => {
+    const x = M + i * (cw + 4);
+    doc.setFillColor(...SOFT); doc.setDrawColor(...LINE); doc.roundedRect(x, 52, cw, 24, 3, 3, "FD");
+    doc.setTextColor(...MUTED); doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.text(label, x + 5, 59);
+    doc.setTextColor(...(tone === "bad" ? RED : tone === "ok" ? GREEN : INK)); doc.setFontSize(14); doc.text(value, x + 5, 69);
+  });
+
+  let y = 88;
+  const heading = (text: string) => { doc.setTextColor(...INK); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(text, M, y); y += 3; doc.setDrawColor(...PURPLE); doc.setLineWidth(0.6); doc.line(M, y, M + 12, y); doc.setLineWidth(0.2); y += 7; };
+  const ensure = (h: number) => { if (y + h > 276) { doc.addPage(); y = 18; return true; } return false; };
+
+  // ---- Where the money went ----
+  if (expenses.length) {
+    const byCat = new Map<string, number>();
+    for (const e of expenses) byCat.set(e.category, (byCat.get(e.category) ?? 0) + Number(e.amount_minor));
+    const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    ensure(14 + cats.length * 9); heading("Where the money went");
+    const colors: Array<[number, number, number]> = [[99, 82, 232], [236, 72, 153], [249, 115, 22], [16, 185, 129], [59, 130, 246], [148, 163, 184]];
+    cats.forEach(([cat, value], i) => {
+      const pct = total ? value / total : 0;
+      doc.setTextColor(...INK); doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text(CATEGORY_LABEL[cat] ?? cat, M, y + 3);
+      doc.setFillColor(...LINE); doc.roundedRect(M + 38, y, 84, 4, 2, 2, "F");
+      doc.setFillColor(...colors[i % colors.length]); doc.roundedRect(M + 38, y, Math.max(2, 84 * pct), 4, 2, 2, "F");
+      doc.setTextColor(...MUTED); doc.text(Math.round(pct * 100) + "%", M + 126, y + 3);
+      doc.setTextColor(...INK); doc.setFont("helvetica", "bold"); doc.text(money(value), W - M, y + 3, { align: "right" });
+      y += 9;
+    });
     y += 6;
   }
-  doc.setFontSize(7);
-  doc.setTextColor(120);
-  doc.text("This report is informational. Suggested transfers do not prove that a payment was made.", 16, 289);
+
+  // ---- Expense table ----
+  const col = { date: M + 3, title: M + 30, cat: M + 92, paid: M + 120, amt: W - M - 3 };
+  const tableHead = () => {
+    doc.setFillColor(...INK); doc.rect(M, y, CW, 8, "F");
+    doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(8);
+    doc.text("DATE", col.date, y + 5.3); doc.text("DESCRIPTION", col.title, y + 5.3); doc.text("CATEGORY", col.cat, y + 5.3); doc.text("PAID BY", col.paid, y + 5.3); doc.text("AMOUNT", col.amt, y + 5.3, { align: "right" });
+    y += 8;
+  };
+  ensure(30); heading("All expenses"); tableHead();
+  expenses.forEach((e, i) => {
+    if (ensure(9)) tableHead();
+    if (i % 2 === 0) { doc.setFillColor(...SOFT); doc.rect(M, y, CW, 8, "F"); }
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...MUTED);
+    doc.text(new Date(e.expense_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" }), col.date, y + 5.3);
+    doc.setTextColor(...INK); doc.text(doc.splitTextToSize(e.title, 58)[0], col.title, y + 5.3);
+    doc.setTextColor(...MUTED); doc.text(CATEGORY_LABEL[e.category] ?? e.category, col.cat, y + 5.3);
+    doc.text(doc.splitTextToSize(memberName(e.paid_by, members), 32)[0], col.paid, y + 5.3);
+    doc.setTextColor(...INK); doc.setFont("helvetica", "bold"); doc.text(money(Number(e.amount_minor)), col.amt, y + 5.3, { align: "right" });
+    y += 8;
+  });
+  doc.setDrawColor(...INK); doc.setLineWidth(0.4); doc.line(M, y, W - M, y); doc.setLineWidth(0.2);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...INK);
+  doc.text("Total", col.paid, y + 6); doc.text(money(total), col.amt, y + 6, { align: "right" });
+  y += 16;
+
+  // ---- Who owes whom ----
+  ensure(24 + balances.length * 9); heading("Who owes what");
+  for (const balance of balances) {
+    ensure(10);
+    const net = Number(balance.net_minor);
+    const name = memberName(balance.user_id, members);
+    doc.setFillColor(...SOFT); doc.roundedRect(M, y, CW, 9, 2, 2, "F");
+    doc.setFillColor(...PURPLE); doc.circle(M + 6, y + 4.5, 3, "F");
+    doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.text(name.slice(0, 1).toUpperCase(), M + 6, y + 5.6, { align: "center" });
+    doc.setTextColor(...INK); doc.setFontSize(9.5); doc.text(name, M + 13, y + 5.8);
+    const tone = net > 0 ? GREEN : net < 0 ? RED : MUTED;
+    doc.setTextColor(...tone);
+    doc.text((net > 0 ? "gets back  " : net < 0 ? "owes  " : "all settled  ") + (net === 0 ? "" : money(Math.abs(net))), W - M - 4, y + 5.8, { align: "right" });
+    y += 11;
+  }
+
+  // ---- Footer on every page ----
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p); doc.setDrawColor(...LINE); doc.line(M, 284, W - M, 284);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
+    doc.text("Made with TripSplit  ·  " + new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) + "  ·  For information only. It doesn't prove any payment was made.", M, 289);
+    doc.text("Page " + p + " of " + pages, W - M, 289, { align: "right" });
+  }
   doc.save(safeFilename(trip.name) + "-expense-report.pdf");
 }
 

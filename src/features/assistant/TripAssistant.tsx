@@ -31,12 +31,11 @@ export default function TripAssistant({ tripId, userId, firstName }: { tripId: s
   async function ask(question: string) {
     const text = question.trim();
     if (!text || busy || !supabase) return;
-    if (!hasConsent && !agree) return;
-    setMessages(m => [...m, { role: "user", text }]);
+        setMessages(m => [...m, { role: "user", text }]);
     setInput("");
     setBusy(true);
     try {
-      if (!hasConsent) {
+      if (!hasConsent && agree) {
         const { error } = await supabase.from("profiles").update({ cloud_ai_consent: true }).eq("id", userId);
         if (error) throw new Error("Could not save your AI privacy consent. Please try again.");
         setHasConsent(true);
@@ -49,7 +48,7 @@ export default function TripAssistant({ tripId, userId, firstName }: { tripId: s
         body: JSON.stringify({ question: text })
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || "The assistant is unavailable right now.");
+      if (!response.ok) throw new Error(body.message || "The assistant could not reach the server. Check your connection and try again.");
       setMessages(m => [...m, { role: "assistant", text: body.data.answer }]);
     } catch (error) {
       setMessages(m => [...m, { role: "assistant", error: true, text: error instanceof Error ? error.message : "Something went wrong." }]);
@@ -59,11 +58,11 @@ export default function TripAssistant({ tripId, userId, firstName }: { tripId: s
   }
 
   function submit(e: FormEvent) { e.preventDefault(); void ask(input); }
-  const blocked = hasConsent === false && !agree;
+  const blocked = false;
 
   return <section className="panel assistant-panel">
     <div className="assistant-intro">
-      <div className="assistant-bot"><Bot /></div>
+      <div className="assistant-bot"><Bot /><i className="bot-pulse" /></div>
       <div>
         <h2>Hi {firstName}! I'm your trip assistant.</h2>
         <p>Ask about this trip's spending, balances or settlements. I explain your data; I never change it.</p>
@@ -72,7 +71,7 @@ export default function TripAssistant({ tripId, userId, firstName }: { tripId: s
 
     {hasConsent === false && <label className="assistant-consent">
       <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />
-      <span>I agree to send this trip's expense summary (member first names, amounts, categories) to Google Gemini to answer my questions.</span>
+      <span>Optional: let Google Gemini write richer answers using this trip's expense summary. Leave unchecked and answers are computed privately inside TripSplit.</span>
     </label>}
 
     <div className="assistant-thread" aria-live="polite" ref={threadRef}>
@@ -80,7 +79,7 @@ export default function TripAssistant({ tripId, userId, firstName }: { tripId: s
         {SUGGESTIONS.map(s => <button key={s} disabled={blocked || busy} onClick={() => void ask(s)}>“{s}”</button>)}
       </div>}
       {messages.map((m, i) => <div key={i} className={"bubble " + m.role + (m.error ? " error" : "")}>{m.text}</div>)}
-      {busy && <div className="bubble assistant typing">Thinking…</div>}
+      {busy && <div className="bubble assistant typing"><span /><span /><span /></div>}
       
     </div>
 
