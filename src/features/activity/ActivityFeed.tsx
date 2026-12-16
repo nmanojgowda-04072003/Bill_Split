@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { useLive } from "../../lib/live";
+import { keep } from "../../lib/cache";
+import Skeleton from "../../components/Skeleton";
 
 type Event = { id: string; event_type: string; actor_id: string | null; metadata: Record<string, unknown> | null; created_at: string };
 
@@ -29,17 +32,14 @@ export default function ActivityFeed({ tripId, nameOf, format }: { tripId: strin
   const [events, setEvents] = useState<Event[] | null>(null);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
+  async function load() {
     if (!supabase) return;
-    let alive = true;
-    supabase.from("activity_events").select("id,event_type,actor_id,metadata,created_at")
-      .eq("trip_id", tripId).order("created_at", { ascending: false }).limit(60)
-      .then(({ data, error: err }) => {
-        if (!alive) return;
-        if (err) setError(true); else setEvents((data ?? []) as Event[]);
-      });
-    return () => { alive = false; };
-  }, [tripId]);
+    const { data, error: err } = await supabase.from("activity_events").select("id,event_type,actor_id,metadata,created_at")
+      .eq("trip_id", tripId).order("created_at", { ascending: false }).limit(60);
+    setError(Boolean(err));
+    if (!err) setEvents(keep<Event[] | null>((data ?? []) as Event[]));
+  }
+  useLive(["expenses", "settlements", "trip_members", "trips"], load, { tripId });
 
   const detail = (e: Event) => {
     const m = e.metadata ?? {};
@@ -52,7 +52,7 @@ export default function ActivityFeed({ tripId, nameOf, format }: { tripId: strin
   return <section className="panel activity-panel">
     <div className="panel-head"><div><h2>Activity</h2><p>Everything that changed in this trip, newest first.</p></div></div>
     {error ? <div className="empty"><p>Activity could not be loaded.</p></div>
-      : events === null ? <div className="empty"><p>Loading activity…</p></div>
+      : events === null ? <Skeleton label="Loading activity" />
       : events.length === 0 ? <div className="empty"><h3>No activity yet</h3><p>Changes to expenses, repayments and members will show up here.</p></div>
       : <ol className="activity-list">{events.map(e => <li key={e.id}>
           <span className="activity-dot" aria-hidden="true" />

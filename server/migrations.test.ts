@@ -69,3 +69,10 @@ describe("removing a member", () => {
     expect(read("keep_members_until_settled")).toMatch(/MEMBER_HAS_UNSETTLED_BALANCE/);
   });
 });
+
+describe("live updates", () => {
+  it("publishes the tables the app listens to", () => {
+    const sql = read("live_updates");
+    for (const table of ["notifications", "settlements", "trip_members", "expenses", "trips"]) expect(sql).toContain(`'${table}'`);
+  });
+});

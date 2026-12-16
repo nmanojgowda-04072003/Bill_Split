@@ -5,6 +5,7 @@ import { recoverOrSignOut } from "./session";
 //  - open "More" menus close on outside click or Escape
 let pending = 0;
 let lastClick: { el: HTMLElement; at: number } | null = null;
+let lastInput = Date.now();
 let barTimer: ReturnType<typeof setTimeout> | undefined;
 const busyButtons = new Set<HTMLElement>();
 
@@ -15,7 +16,8 @@ function bar() {
 }
 
 function begin() {
-  if (pending++ === 0) barTimer = setTimeout(() => bar().classList.add("on"), 150);
+  // background checks stay quiet: the bar is only for something the person just did
+  if (pending++ === 0 && Date.now() - lastInput < 3000) barTimer = setTimeout(() => bar().classList.add("on"), 150);
   if (lastClick && Date.now() - lastClick.at < 800) {
     lastClick.el.setAttribute("data-loading", "true");
     busyButtons.add(lastClick.el);
@@ -64,6 +66,7 @@ export function installLoading() {
       setTimeout(() => document.removeEventListener("click", swallow, true), 500);
     });
   }, true);
+  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => { lastInput = Date.now(); }, true);
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") document.querySelectorAll<HTMLDetailsElement>("details.more-menu[open]").forEach(d => { d.open = false; });
   });

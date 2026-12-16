@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { useLive } from "../../lib/live";
+import { keep } from "../../lib/cache";
 
 type Request = { trip_id: string; user_id: string; profiles?: { full_name?: string | null; email?: string | null } | null; trips?: { name: string } | null };
 
 // People waiting to join. The database only returns rows to someone allowed to approve them.
-// Checks again every 15 seconds and when the window is focused, so new requests appear on their own.
+// Updates by itself when someone asks to join.
 export default function JoinRequests({ tripId, onCount, onReviewed }: { tripId?: string; onCount?: (count: number) => void; onReviewed?: () => void }) {
   const [requests, setRequests] = useState<Request[]>([]), [busy, setBusy] = useState(""), [error, setError] = useState("");
 
@@ -14,17 +16,11 @@ export default function JoinRequests({ tripId, onCount, onReviewed }: { tripId?:
     if (tripId) query = query.eq("trip_id", tripId);
     const { data, error: loadError } = await query;
     if (loadError) return;
-    setRequests((data ?? []) as unknown as Request[]);
+    setRequests(keep((data ?? []) as unknown as Request[]));
     onCount?.(data?.length ?? 0);
   }, [tripId, onCount]);
 
-  useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 15000);
-    const onFocus = () => void load();
-    window.addEventListener("focus", onFocus);
-    return () => { clearInterval(timer); window.removeEventListener("focus", onFocus); };
-  }, [load]);
+  useLive(["trip_members"], load, { tripId });
 
   async function review(request: Request, approve: boolean) {
     if (!supabase) return;

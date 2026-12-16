@@ -656,3 +656,26 @@ body:has(.backdrop,.picker-backdrop,.sheet-backdrop,.success-backdrop){overflow:
 .held-row em{font-style:normal;font-size:12px;font-weight:800;color:#ffb020;padding:4px 10px;border-radius:999px;background:rgba(255,176,32,.14)}
 .pay-card.held p{margin:0;color:var(--muted);font-size:14px}
 .confirm-hint{color:var(--muted)}.confirm-hint.ok{color:#22c38e}
+
+/* refresh button */
+.refresh-btn{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px}
+.refresh-btn.spinning svg{animation:spin .7s linear infinite}
+
+/* loading placeholders */
+.skeleton{display:flex;flex-direction:column;gap:12px;width:100%}
+.skeleton i{display:block;height:64px;border-radius:16px;background:linear-gradient(100deg,var(--surface-2) 40%,rgba(139,123,255,.18) 50%,var(--surface-2) 60%) 100% 0/300% 100%;animation:shimmer 1.3s linear infinite}
+.skeleton .sk-hero{height:150px;border-radius:24px}
+.skeleton-page{max-width:1180px;margin:0 auto;padding:24px 16px}
+@keyframes shimmer{to{background-position:0 0}}
+
+/* quick, light motion: position and fade only */
+.page{animation:fadeSlideUp .22s var(--ease)}
+.modal{animation:modalPop .22s var(--ease)}
+.trip-grid>*,.summary-grid>*,.summary-grid article,.trip-card,.workspace-stats>*,.workspace-stats article,.analytics-grid>*,.panel,.expense-row,.member-row,.quick-actions button,.balance-list,.member-list,.budget-panel,.expense-panel,.category-panel,.receipts-panel,.activity-panel,.approval,.pending-requests{animation:riseIn .25s var(--ease) backwards}
+button{-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active,.trip-card:active,.receipt-card:active{transform:scale(.97);transition:transform .08s}
+.backdrop,.picker-backdrop,.sheet-backdrop,.success-backdrop{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* the success card never blocks the next tap */
+.success-backdrop{pointer-events:none;background:rgba(0,0,0,.35)}
+.success-card{pointer-events:auto;animation:successPop .28s var(--ease)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.success-tick circle,.success-tick path{stroke-dashoffset:0}}

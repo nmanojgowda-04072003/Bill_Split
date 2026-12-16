@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useLive } from "../../lib/live";
+import { keep } from "../../lib/cache";
 import { Bell, CheckCheck, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
@@ -23,7 +25,7 @@ export default function NotificationCenter({onOpenTrip}:{onOpenTrip:(tripId:stri
       const response=await fetch("/api/notifications",{headers:{Authorization:"Bearer "+session.access_token}});
       const body=await response.json().catch(()=>({}));
       if(!response.ok)setError(body.message||"Notifications are unavailable.");
-      else {setItems(body.data??[]);setUnreadCount(Number(body.unreadCount??0));}
+      else {setItems(keep<NotificationItem[]>(body.data??[]));setUnreadCount(Number(body.unreadCount??0));}
     } catch {
       setError("Could not connect to the notification service. Try again.");
     } finally {
@@ -31,13 +33,9 @@ export default function NotificationCenter({onOpenTrip}:{onOpenTrip:(tripId:stri
     }
   }
 
-  // Check for new activity while the app is open, and pop a system notification if allowed.
+  // New activity arrives over the live connection; pop a system notification if allowed.
   const seen=useRef<Set<string>|null>(null);
-  useEffect(()=>{
-    void loadNotifications();
-    const timer=setInterval(()=>void loadNotifications(),60000);
-    return ()=>clearInterval(timer);
-  },[]);
+  useLive(["notifications"],loadNotifications);
   useEffect(()=>{
     if(!items.length)return;
     if(seen.current&&"Notification" in window&&Notification.permission==="granted")
@@ -79,6 +77,6 @@ export default function NotificationCenter({onOpenTrip}:{onOpenTrip:(tripId:stri
     <button className="icon notification-trigger" onClick={()=>{const next=!open;setOpen(next);if(next&&"Notification" in window&&Notification.permission==="default")void Notification.requestPermission();if(next)void loadNotifications();}} aria-label={unreadCount?unreadCount+" unread notifications":"Notifications"}>
       <Bell/>{unreadCount>0&&<span className="notification-count">{unreadCount>99?"99+":unreadCount}</span>}
     </button>
-    {open&&<><button className="notification-scrim" aria-label="Close notifications" onClick={()=>setOpen(false)}/><section className="notification-popover"><header><div><b>Notifications</b><small>{unreadCount} unread</small></div><div>{unreadCount>0&&<button className="notification-mark-all" onClick={()=>void markAllRead()}><CheckCheck size={13}/> Mark all read</button>}<button className="icon" onClick={()=>setOpen(false)} aria-label="Close"><X size={16}/></button></div></header>{error&&<p className="notification-error">{error}</p>}{loading?<div className="notification-empty">Loading notifications…</div>:items.length===0?<div className="notification-empty">You're all caught up.</div>:<div className="notification-list">{items.map(item=><button className={"notification-item "+(!item.is_read?"unread":"")} key={item.id} onClick={()=>void markRead(item)}><span className="notification-dot"/><span className="notification-copy"><b>{item.title}</b><small>{item.message}</small><time>{new Date(item.created_at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</time></span></button>)}</div>}</section></>}
+    {open&&<><button className="notification-scrim" aria-label="Close notifications" onClick={()=>setOpen(false)}/><section className="notification-popover"><header><div><b>Notifications</b><small>{unreadCount} unread</small></div><div>{unreadCount>0&&<button className="notification-mark-all" onClick={()=>void markAllRead()}><CheckCheck size={13}/> Mark all read</button>}<button className="icon" onClick={()=>setOpen(false)} aria-label="Close"><X size={16}/></button></div></header>{error&&<p className="notification-error">{error}</p>}{loading&&!items.length?<div className="notification-empty">Loading notifications…</div>:items.length===0?<div className="notification-empty">You're all caught up.</div>:<div className="notification-list">{items.map(item=><button className={"notification-item "+(!item.is_read?"unread":"")} key={item.id} onClick={()=>void markRead(item)}><span className="notification-dot"/><span className="notification-copy"><b>{item.title}</b><small>{item.message}</small><time>{new Date(item.created_at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</time></span></button>)}</div>}</section></>}
   </div>;
 }

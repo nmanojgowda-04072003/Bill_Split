@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { useLive } from "../../lib/live";
+import { keep } from "../../lib/cache";
 
 type Person = { full_name?: string | null; email?: string | null } | null;
 type Payment = { id: string; payer_id: string; recipient_id: string; amount_minor: number; currency: string; trips?: { name: string } | null; payer?: Person; recipient?: Person };
@@ -8,7 +10,7 @@ const nameOf = (person?: Person) => person?.full_name || person?.email || "A mem
 const money = (minor: number, code: string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: code }).format(minor / 100);
 
 // Repayments waiting for an answer: confirm the ones sent to you, and see the ones you sent.
-// Checks again every 15 seconds and when the window is focused.
+// Updates by itself when a payment is recorded or answered.
 export default function PaymentApprovals({ userId, tripId, version, onChanged }: { userId: string; tripId?: string; version?: unknown; onChanged?: () => void }) {
   const [payments, setPayments] = useState<Payment[]>([]), [busy, setBusy] = useState(""), [error, setError] = useState("");
 
@@ -19,16 +21,13 @@ export default function PaymentApprovals({ userId, tripId, version, onChanged }:
       .eq("status", "pending").or(`payer_id.eq.${userId},recipient_id.eq.${userId}`);
     if (tripId) query = query.eq("trip_id", tripId);
     const { data, error: loadError } = await query;
-    if (!loadError) setPayments((data ?? []) as unknown as Payment[]);
+    if (!loadError) setPayments(keep((data ?? []) as unknown as Payment[]));
   }, [userId, tripId]);
 
-  useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 15000);
-    const onFocus = () => void load();
-    window.addEventListener("focus", onFocus);
-    return () => { clearInterval(timer); window.removeEventListener("focus", onFocus); };
-  }, [load, version]);
+  useLive(["settlements"], load, { tripId });
+  // check again when the trip's pending payments change
+  const seenVersion = useRef(version);
+  useEffect(() => { if (seenVersion.current === version) return; seenVersion.current = version; void load(); }, [load, version]);
 
   async function respond(id: string, accept: boolean) {
     if (!supabase) return;
