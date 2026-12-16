@@ -450,3 +450,4 @@ img,svg,video,canvas{max-width:100%}
 .more-list button.danger-item{color:#ff6b7a!important}
 .primary.danger-button{background:#d92d45!important;box-shadow:none}
 .primary.danger-button:disabled{opacity:.45}
+.join-requests{margin:0 0 16px}
