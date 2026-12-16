@@ -45,3 +45,15 @@ describe("supabase migrations", () => {
     expect(sql).not.toMatch(/for (update|delete)/);
   });
 });
+
+describe("delete_trip", () => {
+  const sql = read("delete_trip");
+  it("is limited to the trip creator and needs the trip name", () => {
+    expect(sql).toMatch(/v_trip\.created_by<>auth\.uid\(\)/);
+    expect(sql).toMatch(/TRIP_NAME_DOES_NOT_MATCH/);
+  });
+  it("removes rows that do not cascade before removing the trip", () => {
+    const order = ["expense_revisions", "expenses", "settlements", "activity_events", "trips"].map(t => sql.indexOf(`delete from public.${t} `));
+    expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]))).toBe(true);
+  });
+});

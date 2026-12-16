@@ -445,3 +445,8 @@ img,svg,video,canvas{max-width:100%}
 @media(max-width:480px){.form-row{grid-template-columns:1fr!important}.quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .picker-sheet .secondary-action.full{display:flex;align-items:center;justify-content:center;flex:none}
 .sheet-install{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin-top:10px}
+
+/* Delete trip */
+.more-list button.danger-item{color:#ff6b7a!important}
+.primary.danger-button{background:#d92d45!important;box-shadow:none}
+.primary.danger-button:disabled{opacity:.45}

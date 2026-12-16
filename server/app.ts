@@ -21,6 +21,8 @@ app.use((req, res, next) => {
   next();
 });
 app.use(helmet());
+// Invite and join links are shared with other people, so they always point at the live site.
+const appBaseUrl = () => process.env.APP_BASE_URL || "https://billsplit-git-main-nmanojgowda47-4799.vercel.app";
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") ?? false, credentials: true }));
 app.use("/api/ai/read-receipt", express.json({ limit: "4mb" }));
 app.use(express.json({ limit: "1mb" }));
@@ -511,7 +513,7 @@ app.post("/api/trips/:tripId/invitations", requireUser, async (req, res) => {
     p_expires_at: expiresAt
   });
   if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "INVITATION_CREATE_FAILED", message: error.message });
-  const baseUrl = process.env.APP_BASE_URL ?? process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
+  const baseUrl = appBaseUrl();
   return res.status(201).json({ data: { id: data.id, email: data.email, expiresAt, invitationUrl: `${baseUrl.replace(/\/$/, "")}/invite/${token}` } });
 });
 
@@ -533,7 +535,7 @@ app.post("/api/trips/:tripId/join-link", requireUser, async (req, res) => {
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
   const { error } = await res.locals.supabase.rpc("create_trip_join_link", { p_trip_id: tripId.data, p_token_hash: tokenHash, p_expires_at: expiresAt });
   if (error) return res.status(error.code === "42501" ? 403 : 400).json({ error: "JOIN_LINK_CREATE_FAILED", message: error.message });
-  const baseUrl = process.env.APP_BASE_URL ?? process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
+  const baseUrl = appBaseUrl();
   return res.status(201).json({ data: { expiresAt, joinUrl: `${baseUrl.replace(/\/$/, "")}/join/${token}` } });
 });
 
