@@ -152,16 +152,20 @@ export default function TripAssistant({ tripId, userId, firstName, currency, mem
   return <section className="chat">
     <div className="chat-thread" aria-live="polite" ref={threadRef}>
       {messages.length === 0 && <div className="chat-welcome">
-        <div className="chat-bot"><Bot /><i className="bot-pulse" /></div>
-        <h3>Hi {firstName}! I'm your trip assistant.</h3>
-        <p>Tell me what you spent, or send a photo or PDF of the bill. You can also ask about balances.</p>
-        <div className="chat-chips">{SUGGESTIONS.map(s => <button type="button" key={s} disabled={busy} onClick={() => void ask(s)}>{s}</button>)}</div>
-        <button type="button" className="chat-scan" disabled={busy} onClick={() => setAttach(true)}><Camera size={18} /> Send a bill</button>
+        <div className="assistant-intro">
+          <div className="assistant-bot"><Bot /><i className="bot-pulse" /></div>
+          <div>
+            <h2>Hi {firstName}! I'm your trip assistant.</h2>
+            <p>Tell me what you spent, send a bill, or ask about balances.</p>
+          </div>
+        </div>
         {hasConsent === false && <label className="chat-consent">
           <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />
-          <span>Optional: let Google Gemini read your bills and messages. If unticked, everything is worked out inside TripSplit.</span>
+          <span>Optional: let Google Gemini read your bills and messages and write richer answers. Leave unchecked and everything is worked out inside TripSplit.</span>
         </label>}
-        <small><ShieldCheck size={13} /> Uses only this trip's data. Nothing is saved until you tap Add.</small>
+        <button type="button" className="chat-scan" disabled={busy} onClick={() => setAttach(true)}><Camera size={18} /> Send a bill: camera, gallery or PDF</button>
+        <div className="assistant-suggestions">{SUGGESTIONS.map(q => <button type="button" key={q} disabled={busy} onClick={() => void ask(q)}>“{q}”</button>)}</div>
+        <small className="assistant-note"><ShieldCheck size={12} /> Uses only this trip's data. Nothing is saved until you tap Add.</small>
       </div>}
       {messages.map((m, i) => <div key={i} className={"bubble " + m.role + (m.error ? " error" : "") + (m.card ? " with-card" : "")}>
         {m.image && <img className="bubble-image" src={m.image} alt="Your bill" />}
