@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import Sheet from "./Sheet";
+import Button from "./ui/Button";
 import { addMonths, fromKey, monthGrid, toKey } from "./dates";
 
 // Drop-in replacement for <input type="date">: value is yyyy-mm-dd, onChange(e.target.value).
@@ -13,9 +14,9 @@ export default function DateField({ value, onChange, required, min, title = "Pic
   const today = toKey(new Date());
   const pick = (key: string) => { onChange({ target: { value: key } }); setOpen(false); };
   return <span className="ds-select">
-    <button type="button" className="ds-trigger" aria-haspopup="dialog" onClick={() => { setMonth(selected ?? fromKey(min ?? "") ?? new Date()); setOpen(true); }}>
+    <Button className="ds-trigger" variant="ghost" aria-haspopup="dialog" onClick={() => { setMonth(selected ?? fromKey(min ?? "") ?? new Date()); setOpen(true); }}>
       <span className={selected ? "" : "ds-placeholder"}>{selected ? selected.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Select date"}</span><CalendarDays size={18} />
-    </button>
+    </Button>
     {required && <input className="ds-required" tabIndex={-1} aria-hidden="true" required value={value} onChange={() => {}} />}
     {open && <Sheet title={title} onClose={() => setOpen(false)}>
       <div className="cal-nav">
@@ -35,7 +36,7 @@ export default function DateField({ value, onChange, required, min, title = "Pic
             onClick={() => pick(key)}>{d.getDate()}</button>;
         })}
       </div>
-      <button type="button" className="secondary-action full" disabled={Boolean(min && today < min)} onClick={() => pick(today)}>Today</button>
+      <Button type="button" className="secondary-action full" disabled={Boolean(min && today < min)} onClick={() => pick(today)}>Today</Button>
     </Sheet>}
   </span>;
 }
