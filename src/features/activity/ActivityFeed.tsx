@@ -52,8 +52,8 @@ export default function ActivityFeed({ tripId, nameOf, format }: { tripId: strin
     return parts.join(" · ");
   };
 
-  return <section className="panel activity-panel">
-    <div className="panel-head"><div><h2>Activity</h2><p>Everything that changed in this trip, newest first.</p></div></div>
+  return <Card as="section" padding="md" className="panel activity-panel">
+    <SectionHeader title="Activity" description="Everything that changed in this trip, newest first." />
     {error ? <EmptyState title="Activity could not be loaded" description="Check your connection and try again." />
       : events === null ? <Skeleton label="Loading activity" />
       : events.length === 0 ? <EmptyState title="No activity yet" description="Changes to expenses, repayments and members will show up here." />
