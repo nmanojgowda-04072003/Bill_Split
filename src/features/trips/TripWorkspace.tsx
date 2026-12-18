@@ -86,7 +86,12 @@ export default function TripWorkspace({ trip, userId, onBack, onEditTrip }: { tr
   const [adminDraft,setAdminDraft]=useState<AdminDraft>({isAdmin:false,manage_invitations:false,approve_requests:false,manage_members:false,review_expenses:false});
   const [showForm, setShowForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense|null>(null);
-  const [selectedExpense, setSelectedExpense] = useState<Expense|null>(null);\n  const [transferExpense,setTransferExpense]=useState<Expense|null>(null);\n  const [transferTrips,setTransferTrips]=useState<TransferTrip[]>([]);\n  const [transferDestination,setTransferDestination]=useState("");\n  const [transferBusy,setTransferBusy]=useState(false);\n  const [transferRequestKey,setTransferRequestKey]=useState("");
+  const [selectedExpense, setSelectedExpense] = useState<Expense|null>(null);
+  const [transferExpense,setTransferExpense]=useState<Expense|null>(null);
+  const [transferTrips,setTransferTrips]=useState<TransferTrip[]>([]);
+  const [transferDestination,setTransferDestination]=useState("");
+  const [transferBusy,setTransferBusy]=useState(false);
+  const [transferRequestKey,setTransferRequestKey]=useState("");
   const [detailSplits, setDetailSplits] = useState<ExpenseDetailSplit[]>([]);
   const [expenseRevisions, setExpenseRevisions] = useState<ExpenseRevision[]>([]);
   const [expenseEvents, setExpenseEvents] = useState<ExpenseAuditEvent[]>([]);
