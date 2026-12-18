@@ -86,7 +86,7 @@ export default function TripWorkspace({ trip, userId, onBack, onEditTrip }: { tr
   const [adminDraft,setAdminDraft]=useState<AdminDraft>({isAdmin:false,manage_invitations:false,approve_requests:false,manage_members:false,review_expenses:false});
   const [showForm, setShowForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense|null>(null);
-  const [selectedExpense, setSelectedExpense] = useState<Expense|null>(null);\n  const [transferExpense,setTransferExpense]=useState<Expense|null>(null);\n  const [transferTrips,setTransferTrips]=useState<TransferTrip[]>([]);\n  const [transferDestination,setTransferDestination]=useState("");\n  const [transferBusy,setTransferBusy]=useState(false);
+  const [selectedExpense, setSelectedExpense] = useState<Expense|null>(null);\n  const [transferExpense,setTransferExpense]=useState<Expense|null>(null);\n  const [transferTrips,setTransferTrips]=useState<TransferTrip[]>([]);\n  const [transferDestination,setTransferDestination]=useState("");\n  const [transferBusy,setTransferBusy]=useState(false);\n  const [transferRequestKey,setTransferRequestKey]=useState("");
   const [detailSplits, setDetailSplits] = useState<ExpenseDetailSplit[]>([]);
   const [expenseRevisions, setExpenseRevisions] = useState<ExpenseRevision[]>([]);
   const [expenseEvents, setExpenseEvents] = useState<ExpenseAuditEvent[]>([]);
@@ -249,7 +249,7 @@ export default function TripWorkspace({ trip, userId, onBack, onEditTrip }: { tr
 
   async function beginExpenseTransfer(expense:Expense) {
     if(!supabase)return;
-    setTransferExpense(expense);setTransferTrips([]);setTransferDestination("");setNotice("");
+    setTransferExpense(expense);setTransferTrips([]);setTransferDestination("");setTransferRequestKey(crypto.randomUUID());setNotice("");
     const {data,error}=await supabase.from("trips").select("id,name,currency,status,ledger_locked").neq("id",trip.id).order("created_at",{ascending:false});
     if(error){setTransferExpense(null);setNotice("Available destination trips could not be loaded.");return;}
     setTransferTrips((data??[]) as TransferTrip[]);
@@ -264,7 +264,7 @@ export default function TripWorkspace({ trip, userId, onBack, onEditTrip }: { tr
     const response=await fetch(`/api/expenses/${transferExpense.id}/transfer`,{
       method:"POST",
       headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},
-      body:JSON.stringify({destinationTripId:transferDestination,idempotencyKey:crypto.randomUUID()})
+      body:JSON.stringify({destinationTripId:transferDestination,idempotencyKey:transferRequestKey})
     }).catch(()=>null);
     const body=response?await response.json().catch(()=>({})):({});
     setTransferBusy(false);
