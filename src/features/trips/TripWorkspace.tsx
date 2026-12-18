@@ -34,7 +34,8 @@ type Member = { user_id: string; role: string; profiles?: { full_name: string; e
 type Expense = { id: string; title: string; category: string; amount_minor: number; expense_date: string; paid_by: string; created_by: string; split_method: "equal"|"exact"|"percentage"|"shares"|"custom"; receipt_path?: string | null; status: string; profiles?: { full_name: string } | null };
 type ExpenseRevision = { id:string; changed_by:string; previous_record:Record<string,unknown>; previous_splits:Array<{user_id:string;share_minor:number;percentage_basis_points?:number|null;share_units?:number|null}>; created_at:string };
 type ExpenseDetailSplit = { user_id:string; share_minor:number; percentage_basis_points?:number|null; share_units?:number|null };
-type ExpenseAuditEvent = { id:string; event_type:string; actor_id:string|null; metadata:Record<string,unknown>; created_at:string };\ntype TransferTrip = {id:string;name:string;currency:string;status:string;ledger_locked:boolean};
+type ExpenseAuditEvent = { id:string; event_type:string; actor_id:string|null; metadata:Record<string,unknown>; created_at:string };
+type TransferTrip = {id:string;name:string;currency:string;status:string;ledger_locked:boolean};
 type AdminPermissions = { can_manage_invitations:boolean; can_approve_requests:boolean; can_manage_members:boolean; can_review_expenses:boolean };
 type AdminDraft = { isAdmin:boolean; manage_invitations:boolean; approve_requests:boolean; manage_members:boolean; review_expenses:boolean };
 
