@@ -6,6 +6,7 @@ create table if not exists public.expense_transfers (
   source_trip_id uuid not null references public.trips(id),
   destination_trip_id uuid not null references public.trips(id),
   initiated_by uuid not null references public.profiles(id),
+  idempotency_key uuid not null unique,
   amount_minor bigint not null check (amount_minor > 0),
   currency text not null check (char_length(currency)=3),
   payer_id uuid not null references public.profiles(id),
@@ -44,11 +45,23 @@ declare
   v_destination public.trips;
   v_splits jsonb;
   v_transfer_id uuid;
+  v_existing public.expense_transfers;
   v_source_role public.trip_role;
 begin
   if v_actor is null then raise exception 'UNAUTHENTICATED' using errcode='42501'; end if;
   if p_expense_id is null or p_destination_trip_id is null or p_idempotency_key is null then
     raise exception 'INVALID_TRANSFER_REQUEST' using errcode='22023';
+  end if;
+
+  select * into v_existing from public.expense_transfers
+    where idempotency_key=p_idempotency_key and initiated_by=v_actor;
+  if found then
+    if v_existing.expense_id<>p_expense_id or v_existing.destination_trip_id<>p_destination_trip_id then
+      raise exception 'IDEMPOTENCY_KEY_REUSED' using errcode='23505';
+    end if;
+    return jsonb_build_object('transfer_id',v_existing.id,'expense_id',v_existing.expense_id,
+      'source_trip_id',v_existing.source_trip_id,'destination_trip_id',v_existing.destination_trip_id,
+      'amount_minor',v_existing.amount_minor,'currency',v_existing.currency,'status','completed');
   end if;
 
   select * into v_expense from public.expenses where id=p_expense_id for update;
@@ -113,10 +126,10 @@ begin
   end if;
 
   insert into public.expense_transfers(
-    expense_id,source_trip_id,destination_trip_id,initiated_by,
+    expense_id,source_trip_id,destination_trip_id,initiated_by,idempotency_key,
     amount_minor,currency,payer_id,split_snapshot,expense_snapshot
   ) values (
-    v_expense.id,v_source.id,v_destination.id,v_actor,
+    v_expense.id,v_source.id,v_destination.id,v_actor,p_idempotency_key,
     v_expense.amount_minor,v_source.currency,v_expense.paid_by,v_splits,to_jsonb(v_expense)
   ) returning id into v_transfer_id;
 
