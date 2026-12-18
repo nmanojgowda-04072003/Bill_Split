@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
+import IconButton from "./ui/IconButton";
 
 const BAD = /couldn'?t|could not|can'?t|cannot|failed|invalid|expired|error|unable|denied|not allowed|not enabled|wrong|too (big|large)|no longer|already/i;
 
@@ -17,7 +18,7 @@ export default function Toast({ message, onClose, ms = 5500 }: { message: string
   return <div className={"toast " + (bad ? "toast-bad" : "toast-good")} role={bad ? "alert" : "status"} aria-live="polite">
     {bad ? <AlertCircle /> : <CheckCircle2 />}
     <span>{message}</span>
-    <button onClick={onClose} aria-label="Dismiss"><X size={16} /></button>
+    <IconButton onClick={onClose} label="Dismiss" className="toast-dismiss"><X size={16} /></IconButton>
     <i className="toast-timer" style={{ animationDuration: ms + "ms" }} />
   </div>;
 }
