@@ -819,3 +819,51 @@ button:not(:disabled):active,.trip-card:active,.receipt-card:active{transform:sc
 @media(prefers-reduced-motion:reduce){
   :where(button,a,[role="button"],.trip-card,.panel){scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* ---------- Shared React UI primitives ---------- */
+.ui-button,.ui-icon-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  border:1px solid transparent;font:inherit;font-weight:700;line-height:1.2;
+  text-decoration:none;cursor:pointer;transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s ease,box-shadow .16s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.ui-button{min-height:var(--ds-control-height,46px);padding:0 16px;border-radius:var(--ds-control-radius,12px);white-space:nowrap}
+.ui-button--sm{min-height:36px;padding:0 11px;font-size:13px;border-radius:10px}
+.ui-button--md{min-height:46px;padding:0 16px;font-size:14px}
+.ui-button--lg{min-height:52px;padding:0 20px;font-size:15px;border-radius:14px}
+.ui-button--primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ui-button--secondary{background:var(--surface-2);color:var(--text);border-color:var(--border)}
+.ui-button--ghost{background:transparent;color:var(--text);border-color:transparent}
+.ui-button--danger{background:color-mix(in srgb,var(--neg) 12%,transparent);color:var(--neg);border-color:color-mix(in srgb,var(--neg) 28%,var(--border))}
+.ui-button:hover:not(:disabled),.ui-icon-button:hover:not(:disabled){filter:brightness(1.08)}
+.ui-button:active:not(:disabled),.ui-icon-button:active:not(:disabled){transform:translateY(1px)}
+.ui-button:disabled,.ui-icon-button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.ui-button__label{min-width:0}
+.ui-button__spinner{animation:ui-spin .8s linear infinite;flex:none}
+@keyframes ui-spin{to{transform:rotate(360deg)}}
+.ui-icon-button{width:40px;height:40px;flex:none;padding:0;border-radius:12px;background:var(--surface-2);border-color:var(--border);color:var(--text)}
+.ui-icon-button--danger{color:var(--neg)}
+.ui-card{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--ds-card-radius,18px)}
+.ui-card--none{padding:0}.ui-card--sm{padding:12px}.ui-card--md{padding:18px}.ui-card--lg{padding:24px}
+.ui-section-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-width:0}
+.ui-section-header__copy{min-width:0}
+.ui-section-header h2{margin:0;color:var(--text);font-size:clamp(18px,2.5vw,22px);line-height:1.25;font-weight:750;letter-spacing:-.02em}
+.ui-section-header p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.5}
+.ui-section-header__actions{display:flex;align-items:center;gap:8px;flex:none}
+.ui-badge{display:inline-flex;align-items:center;gap:5px;max-width:100%;width:max-content;padding:5px 9px;border:1px solid transparent;border-radius:999px;font-size:12px;font-weight:750;line-height:1.2;white-space:nowrap}
+.ui-badge--neutral{background:var(--surface-2);border-color:var(--border);color:var(--muted)}
+.ui-badge--success{background:color-mix(in srgb,var(--pos) 12%,transparent);color:var(--pos)}
+.ui-badge--warning{background:color-mix(in srgb,var(--warn) 12%,transparent);color:var(--warn)}
+.ui-badge--danger{background:color-mix(in srgb,var(--neg) 12%,transparent);color:var(--neg)}
+.ui-badge--info{background:var(--accent-soft);color:var(--accent)}
+.ui-empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;padding:28px 16px;text-align:center}
+.ui-empty-state__icon{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--accent)}
+.ui-empty-state h3{margin:2px 0 0;color:var(--text);font-size:15px;font-weight:750}
+.ui-empty-state p{max-width:420px;margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.ui-empty-state__action{margin-top:8px}
+@media(max-width:600px){
+  .ui-card--md{padding:15px}.ui-card--lg{padding:18px}
+  .ui-section-header{gap:10px}.ui-section-header p{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.ui-button,.ui-icon-button,.ui-button__spinner{transition:none;animation:none}}
