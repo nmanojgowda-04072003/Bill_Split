@@ -867,3 +867,12 @@ button:not(:disabled):active,.trip-card:active,.receipt-card:active{transform:sc
   .ui-section-header{gap:10px}.ui-section-header p{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.ui-button,.ui-icon-button,.ui-button__spinner{transition:none;animation:none}}
+
+/* Preserve established picker and notification control geometry when rendered through shared primitives. */
+.ds-trigger.ui-button{display:flex;justify-content:space-between;width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);font-weight:500;text-align:left}
+.ds-trigger.ui-button:hover,.ds-trigger.ui-button[aria-expanded="true"]{border-color:var(--accent);filter:none}
+.ds-trigger.ui-button:focus-visible{box-shadow:0 0 0 4px var(--accent-soft)}
+.picker-option.ui-button{display:flex;flex:none;justify-content:space-between;width:100%;min-height:48px;padding:10px 14px;border:0;border-radius:12px;background:transparent;color:inherit;text-align:left;white-space:normal}
+.picker-option.ui-button:hover,.picker-option.ui-button:focus-visible{background:var(--surface-2)}
+.picker-option.ui-button.selected{background:var(--accent-soft);font-weight:700}
+.notification-count.ui-badge{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;border:2px solid var(--bg);border-radius:99px;font-size:10px;line-height:1}
