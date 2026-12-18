@@ -768,3 +768,54 @@ button:not(:disabled):active,.trip-card:active,.receipt-card:active{transform:sc
   .page,.workspace-page{padding-bottom:140px}
   .ai-fab{bottom:calc(96px + env(safe-area-inset-bottom))}
 }
+
+
+/* ---------- Application-wide design-system alignment ---------- */
+:root{
+  --ds-space-1:4px;--ds-space-2:8px;--ds-space-3:12px;--ds-space-4:16px;
+  --ds-space-5:20px;--ds-space-6:24px;--ds-control-height:46px;
+  --ds-control-radius:12px;--ds-card-radius:18px;--ds-dialog-radius:22px;
+  --ds-focus-ring:0 0 0 3px var(--accent-soft);
+}
+:where(button,input,select,textarea){font:inherit}
+:where(button:not(:disabled),[role="button"],a){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:where(button:disabled,input:disabled,select:disabled,textarea:disabled){cursor:not-allowed;opacity:.55}
+:where(input:not([type="checkbox"]):not([type="radio"]),select,textarea){
+  min-width:0;max-width:100%;color:var(--text);border-color:var(--border);
+}
+:where(input:not([type="checkbox"]):not([type="radio"]),select,textarea):focus-visible{
+  outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent);
+}
+:where(.primary,.secondary-action,.mini-action,.text-button,.ds-trigger){
+  min-height:var(--ds-control-height);border-radius:var(--ds-control-radius);
+}
+:where(.primary,.secondary-action,.mini-action):disabled{transform:none;box-shadow:none}
+:where(.panel,.trip-card,.receipt-card,.revision-card,.budget-panel){
+  min-width:0;border-radius:var(--ds-card-radius);
+}
+:where(.modal,.picker-sheet){
+  border-radius:var(--ds-dialog-radius);overscroll-behavior:contain;
+}
+:where(.modal)>header,:where(.picker-head){
+  display:flex;align-items:center;justify-content:space-between;gap:var(--ds-space-3);
+}
+:where(.modal)>header h1,:where(.modal)>header h2{
+  min-width:0;overflow-wrap:anywhere;line-height:1.25;
+}
+:where(.icon,.refresh-btn){
+  flex:none;display:inline-grid;place-items:center;width:40px;height:40px;
+  border-radius:12px;
+}
+:where(button,a,[role="button"]):focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px;
+}
+:where(.empty,.notice,.toast,.approval,.pay-card){overflow-wrap:anywhere}
+@media(max-width:760px){
+  :root{--ds-control-height:46px}
+  :where(.modal){max-height:calc(100dvh - env(safe-area-inset-top) - 12px);overflow-y:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  :where(.panel){padding:18px}
+  :where(.modal)>header{align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+  :where(button,a,[role="button"],.trip-card,.panel){scroll-behavior:auto!important;transition:none!important}
+}
