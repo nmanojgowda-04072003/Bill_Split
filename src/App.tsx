@@ -23,7 +23,7 @@ import {ArrowLeft,ArrowRight,CalendarDays,Compass,Home,LogOut,Menu,Plane,Plus,Sh
 import {isSupabaseConfigured,supabase} from "./lib/supabase";
 import NotificationCenter from "./features/notifications/NotificationCenter";
 import {COVERS,coverColor,monogram} from "./features/trips/cover";
-type Trip={id:string;name:string;destination:string;start_date:string;end_date:string;currency:string;status:string;estimated_budget_minor:number|null;cover_image_path?:string|null;description?:string|null};
+type Trip={id:string;name:string;destination:string;start_date:string;end_date:string;currency:string;status:string;estimated_budget_minor?:number|null;cover_image_path?:string|null;description?:string|null};
 const fmtDate=(s:string)=>new Date(s).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
 const TRIP_COLS="id,name,destination,start_date,end_date,currency,status,estimated_budget_minor,cover_image_path,description";
 const greeting=()=>{const h=new Date().getHours();return h<12?"Good morning":h<17?"Good afternoon":"Good evening";};
