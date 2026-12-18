@@ -366,7 +366,7 @@ app.post("/api/expenses/:expenseId/transfer", requireUser, async (req, res) => {
     const status=error.code==="42501"?403:error.code==="P0002"?404:error.code==="23505"?409:400;
     const known=[
       "UNAUTHENTICATED","EXPENSE_NOT_FOUND","EXPENSE_NOT_TRANSFERABLE","SAME_TRIP",
-      "TRIP_NOT_FOUND","TRIP_ARCHIVED","LEDGER_LOCKED","CURRENCY_MISMATCH",
+      "TRIP_NOT_FOUND","TRIP_ARCHIVED","TRIP_NOT_ACTIVE","LEDGER_LOCKED","CURRENCY_MISMATCH",
       "TRANSFER_REQUIRES_ACTIVE_MEMBERSHIP_IN_BOTH_TRIPS","SOURCE_TRANSFER_PERMISSION_DENIED",
       "DESTINATION_TRANSFER_PERMISSION_DENIED","RECEIPT_TRANSFER_NOT_YET_SUPPORTED",
       "SOURCE_TRIP_HAS_SETTLEMENT_HISTORY","PAYER_NOT_DESTINATION_MEMBER",
@@ -375,7 +375,7 @@ app.post("/api/expenses/:expenseId/transfer", requireUser, async (req, res) => {
     const code=known.find(value=>message.includes(value))??"EXPENSE_TRANSFER_FAILED";
     const messages:Record<string,string>={
       SAME_TRIP:"Choose a different destination trip.",
-      TRIP_ARCHIVED:"Archived trips cannot participate in transfers.",
+      TRIP_ARCHIVED:"Archived trips cannot participate in transfers.",\n      TRIP_NOT_ACTIVE:"Both trips must be active to transfer an expense.",
       LEDGER_LOCKED:"Unlock both trip ledgers before transferring this expense.",
       CURRENCY_MISMATCH:"The two trips use different currencies. Currency conversion is not supported yet.",
       TRANSFER_REQUIRES_ACTIVE_MEMBERSHIP_IN_BOTH_TRIPS:"You must be an active member of both trips.",
