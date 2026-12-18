@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 export default function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
-  const titleId = useRef(`picker-title-${Math.random().toString(36).slice(2)}`);
+  const titleId = useId();
   close.current = onClose;
 
   useEffect(() => {
@@ -66,9 +66,9 @@ export default function Sheet({ title, onClose, children }: { title: string; onC
       onPointerDown={e => { e.stopPropagation(); if (e.target === e.currentTarget) close.current(); }}
       onClick={e => e.stopPropagation()}
     >
-      <div className="picker-sheet" role="dialog" aria-modal="true" aria-labelledby={titleId.current} ref={ref} tabIndex={-1}>
+      <div className="picker-sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <div className="picker-head">
-          <b id={titleId.current}>{title}</b>
+          <b id={titleId}>{title}</b>
           <button type="button" className="icon" onClick={() => close.current()} aria-label="Close"><X size={18} /></button>
         </div>
         {children}
