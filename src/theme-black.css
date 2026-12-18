@@ -919,3 +919,18 @@ button:not(:disabled):active,.trip-card:active,.receipt-card:active{transform:sc
   }
   .expense-filter-popover{min-width:0}
 }
+
+
+/* ---------- Mobile expense controls: explicit grid sizing ---------- */
+.expense-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0}
+.expense-search{display:flex;align-items:center;min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+.expense-search input[type="search"]{display:block;flex:1 1 0;width:0;min-width:0;max-width:100%;box-sizing:border-box}
+.expense-filter-popover{grid-column:2;min-width:0}
+@media(max-width:600px){
+  .expense-toolbar{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .expense-search{grid-column:1;min-width:0;width:100%;min-height:42px}
+  .expense-search input[type="search"]{flex:1 1 0;width:0;min-width:0;font-size:14px}
+  .expense-filter-popover{grid-column:2;justify-self:stretch}
+  .expense-filter-toggle{width:100%;min-width:0;min-height:42px}
+  .expense-filter-panel{position:static;width:100%;max-width:100%;box-sizing:border-box}
+}
