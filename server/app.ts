@@ -375,7 +375,8 @@ app.post("/api/expenses/:expenseId/transfer", requireUser, async (req, res) => {
     const code=known.find(value=>message.includes(value))??"EXPENSE_TRANSFER_FAILED";
     const messages:Record<string,string>={
       SAME_TRIP:"Choose a different destination trip.",
-      TRIP_ARCHIVED:"Archived trips cannot participate in transfers.",\n      TRIP_NOT_ACTIVE:"Both trips must be active to transfer an expense.",
+      TRIP_ARCHIVED:"Archived trips cannot participate in transfers.",
+      TRIP_NOT_ACTIVE:"Both trips must be active to transfer an expense.",
       LEDGER_LOCKED:"Unlock both trip ledgers before transferring this expense.",
       CURRENCY_MISMATCH:"The two trips use different currencies. Currency conversion is not supported yet.",
       TRANSFER_REQUIRES_ACTIVE_MEMBERSHIP_IN_BOTH_TRIPS:"You must be an active member of both trips.",
