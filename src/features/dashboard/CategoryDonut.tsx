@@ -20,7 +20,7 @@ export default function CategoryDonut({ slices, total, format }: { slices: Categ
   const active = slices.find(s => s.name === picked);
   const toggle = (name: string) => setPicked(current => (current === name ? null : name));
   // the gap has to make room for the two rounded ends
-  const gap = slices.length > 1 ? 24 : 0;
+  const gap = slices.length > 1 ? Math.min(10, CIRC / slices.length * 0.12) : 0;
   let start = 0;
 
   return <div className="ring">
