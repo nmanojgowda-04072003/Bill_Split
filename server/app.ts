@@ -351,6 +351,50 @@ app.post("/api/trips/:tripId/expenses", requireUser, async (req, res) => {
   return res.status(201).json({ data });
 });
 
+app.post("/api/expenses/:expenseId/transfer", requireUser, async (req, res) => {
+  const expenseId=z.uuid().safeParse(req.params.expenseId);
+  const body=z.object({destinationTripId:z.uuid(),idempotencyKey:z.uuid()}).strict().safeParse(req.body);
+  if(!expenseId.success||!body.success)
+    return res.status(400).json({error:"VALIDATION_ERROR",message:"Choose a valid destination trip."});
+  const {data,error}=await res.locals.supabase.rpc("transfer_trip_expense",{
+    p_expense_id:expenseId.data,
+    p_destination_trip_id:body.data.destinationTripId,
+    p_idempotency_key:body.data.idempotencyKey
+  });
+  if(error){
+    const message=error.message||"Expense transfer failed.";
+    const status=error.code==="42501"?403:error.code==="P0002"?404:error.code==="23505"?409:400;
+    const known=[
+      "UNAUTHENTICATED","EXPENSE_NOT_FOUND","EXPENSE_NOT_TRANSFERABLE","SAME_TRIP",
+      "TRIP_NOT_FOUND","TRIP_ARCHIVED","TRIP_NOT_ACTIVE","LEDGER_LOCKED","CURRENCY_MISMATCH",
+      "TRANSFER_REQUIRES_ACTIVE_MEMBERSHIP_IN_BOTH_TRIPS","SOURCE_TRANSFER_PERMISSION_DENIED",
+      "DESTINATION_TRANSFER_PERMISSION_DENIED","RECEIPT_TRANSFER_NOT_YET_SUPPORTED",
+      "SOURCE_TRIP_HAS_SETTLEMENT_HISTORY","PAYER_NOT_DESTINATION_MEMBER",
+      "EXPENSE_SPLITS_MISSING","MISSING_DESTINATION_PARTICIPANT","SPLITS_DO_NOT_RECONCILE"
+    ];
+    const code=known.find(value=>message.includes(value))??"EXPENSE_TRANSFER_FAILED";
+    const messages:Record<string,string>={
+      SAME_TRIP:"Choose a different destination trip.",
+      TRIP_ARCHIVED:"Archived trips cannot participate in transfers.",
+      TRIP_NOT_ACTIVE:"Both trips must be active to transfer an expense.",
+      LEDGER_LOCKED:"Unlock both trip ledgers before transferring this expense.",
+      CURRENCY_MISMATCH:"The two trips use different currencies. Currency conversion is not supported yet.",
+      TRANSFER_REQUIRES_ACTIVE_MEMBERSHIP_IN_BOTH_TRIPS:"You must be an active member of both trips.",
+      SOURCE_TRANSFER_PERMISSION_DENIED:"You don't have permission to move this expense from the original trip.",
+      DESTINATION_TRANSFER_PERMISSION_DENIED:"You need creator or expense-review permission in the destination trip.",
+      RECEIPT_TRANSFER_NOT_YET_SUPPORTED:"This expense has a receipt attached. Receipt transfer will be supported in a later update.",
+      SOURCE_TRIP_HAS_SETTLEMENT_HISTORY:"The original trip has repayment history. Financial reconciliation is required before moving expenses.",
+      PAYER_NOT_DESTINATION_MEMBER:"The person who paid must be an active member of the destination trip.",
+      MISSING_DESTINATION_PARTICIPANT:"One or more split participants are not active members of the destination trip.",
+      EXPENSE_NOT_TRANSFERABLE:"Only confirmed expenses can be moved.",
+      EXPENSE_SPLITS_MISSING:"This expense has no participant allocation and cannot be moved safely.",
+      SPLITS_DO_NOT_RECONCILE:"The participant shares do not match the expense total. Transfer was stopped."
+    };
+    return res.status(status).json({error:code,message:messages[code]??"The expense could not be transferred. No changes were made."});
+  }
+  return res.status(200).json({data});
+});
+
 app.get("/api/trips/:tripId/balances", requireUser, async (req, res) => {
   const tripId = z.uuid().safeParse(req.params.tripId);
   if (!tripId.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Invalid trip ID." });
