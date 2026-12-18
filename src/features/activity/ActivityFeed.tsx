@@ -3,6 +3,9 @@ import { supabase } from "../../lib/supabase";
 import { useLive } from "../../lib/live";
 import { keep } from "../../lib/cache";
 import Skeleton from "../../components/Skeleton";
+import Card from "../../components/ui/Card";
+import SectionHeader from "../../components/ui/SectionHeader";
+import EmptyState from "../../components/ui/EmptyState";
 
 type Event = { id: string; event_type: string; actor_id: string | null; metadata: Record<string, unknown> | null; created_at: string };
 
@@ -49,11 +52,11 @@ export default function ActivityFeed({ tripId, nameOf, format }: { tripId: strin
     return parts.join(" · ");
   };
 
-  return <section className="panel activity-panel">
-    <div className="panel-head"><div><h2>Activity</h2><p>Everything that changed in this trip, newest first.</p></div></div>
-    {error ? <div className="empty"><p>Activity could not be loaded.</p></div>
+  return <Card as="section" padding="md" className="panel activity-panel">
+    <SectionHeader title="Activity" description="Everything that changed in this trip, newest first." />
+    {error ? <EmptyState title="Activity could not be loaded" description="Check your connection and try again." />
       : events === null ? <Skeleton label="Loading activity" />
-      : events.length === 0 ? <div className="empty"><h3>No activity yet</h3><p>Changes to expenses, repayments and members will show up here.</p></div>
+      : events.length === 0 ? <EmptyState title="No activity yet" description="Changes to expenses, repayments and members will show up here." />
       : <ol className="activity-list">{events.map(e => <li key={e.id}>
           <span className="activity-dot" aria-hidden="true" />
           <div>
@@ -61,5 +64,5 @@ export default function ActivityFeed({ tripId, nameOf, format }: { tripId: strin
             <time dateTime={e.created_at}>{new Date(e.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</time>
           </div>
         </li>)}</ol>}
-  </section>;
+  </Card>;
 }
