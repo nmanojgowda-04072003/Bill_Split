@@ -63,7 +63,7 @@ begin
   select * into v_source from public.trips where id=v_expense.trip_id;
   select * into v_destination from public.trips where id=p_destination_trip_id;
   if v_source.id is null or v_destination.id is null then raise exception 'TRIP_NOT_FOUND' using errcode='P0002'; end if;
-  if v_source.status='archived' or v_destination.status='archived' then raise exception 'TRIP_ARCHIVED' using errcode='55000'; end if;
+  if v_source.status<>'active' or v_destination.status<>'active' then raise exception 'TRIP_NOT_ACTIVE' using errcode='55000'; end if;
   if v_source.ledger_locked or v_destination.ledger_locked then raise exception 'LEDGER_LOCKED' using errcode='55000'; end if;
   if v_source.currency <> v_destination.currency then raise exception 'CURRENCY_MISMATCH' using errcode='22023'; end if;
 
