@@ -16,7 +16,7 @@ export default function Select({ value, onChange, children, required, disabled, 
   });
   const current = options.find(o => o.value === value) ?? options[0];
   return <span className="ds-select">
-    <Button className="ds-trigger" variant="ghost" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(true)}>
+    <Button className="ds-trigger" variant="ghost" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={title} onClick={() => setOpen(true)}>
       <span>{current?.label ?? ""}</span><ChevronDown size={18} />
     </Button>
     {required && <input className="ds-required" tabIndex={-1} aria-hidden="true" required value={value} onChange={() => {}} />}
