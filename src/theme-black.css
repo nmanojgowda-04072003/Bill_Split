@@ -919,3 +919,45 @@ button:not(:disabled):active,.trip-card:active,.receipt-card:active{transform:sc
   }
   .expense-filter-popover{min-width:0}
 }
+
+
+/* ---------- Expense toolbar: deterministic desktop/mobile grid ---------- */
+.expense-toolbar{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+.expense-search{
+  display:flex;
+  align-items:center;
+  min-width:0;
+  width:100%;
+  max-width:100%;
+  box-sizing:border-box;
+}
+:root:not([data-theme="light"]) .expense-search input[type="search"]{
+  flex:1 1 0;
+  width:0!important;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.expense-filter-popover{grid-column:2;min-width:0}
+@media(max-width:600px){
+  .expense-toolbar{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .expense-search{grid-column:1;min-width:0;width:100%;min-height:42px}
+  .expense-filter-popover{display:contents}
+  .expense-filter-toggle{grid-column:2;grid-row:1;width:100%;min-width:0;min-height:42px}
+  .expense-filter-panel{
+    grid-column:1 / -1;
+    grid-row:2;
+    position:static;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    margin:0;
+    box-sizing:border-box;
+  }
+}
