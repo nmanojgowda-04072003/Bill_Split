@@ -14,7 +14,7 @@ export default function DateField({ value, onChange, required, min, title = "Pic
   const today = toKey(new Date());
   const pick = (key: string) => { onChange({ target: { value: key } }); setOpen(false); };
   return <span className="ds-select">
-    <Button className="ds-trigger" variant="ghost" aria-haspopup="dialog" onClick={() => { setMonth(selected ?? fromKey(min ?? "") ?? new Date()); setOpen(true); }}>
+    <Button className="ds-trigger" variant="ghost" aria-haspopup="dialog" aria-expanded={open} aria-label={title} onClick={() => { setMonth(selected ?? fromKey(min ?? "") ?? new Date()); setOpen(true); }}>
       <span className={selected ? "" : "ds-placeholder"}>{selected ? selected.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Select date"}</span><CalendarDays size={18} />
     </Button>
     {required && <input className="ds-required" tabIndex={-1} aria-hidden="true" required value={value} onChange={() => {}} />}
